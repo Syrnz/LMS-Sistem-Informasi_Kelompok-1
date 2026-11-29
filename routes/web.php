@@ -1,43 +1,35 @@
 <?php
 
+use App\Http\Controllers\Web\Auth\ChangePasswordController;
+use App\Http\Controllers\Web\Auth\LoginController;
+use App\Http\Controllers\Web\Auth\PasswordResetController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-// SEMENTARA sampai modul Auth (Fase 2) dan landing page (Fase 8) dikerjakan.
+// SEMENTARA sampai landing page (Fase 8) dikerjakan.
 Route::redirect('/', '/dashboard');
 
 Route::middleware('guest')->group(function () {
-    Route::view('/login', 'auth.login', ['title' => 'Masuk'])->name('login');
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
 
-    Route::post('/login', function (Request $request) {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
-        ]);
-
-        // SEMENTARA: nanti tambahkan syarat is_active = true saat kolomnya ada.
-        if (Auth::attempt([...$credentials, 'is_active' => true], $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            return redirect()->intended('/dashboard');
-        }
-
-        return back()->withErrors(['email' => 'Email atau kata sandi salah.'])->onlyInput('email');
-    })->middleware('throttle:login');
+    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'store'])
+        ->middleware('throttle:password-reset')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])
+        ->middleware('throttle:password-reset')->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
 
-    Route::post('/logout', function (Request $request) {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+    Route::get('/password/change', [ChangePasswordController::class, 'edit'])->name('password.change');
+    Route::put('/password/change', [ChangePasswordController::class, 'update'])->name('password.change.update');
 
-        return redirect()->route('login');
-    })->name('logout');
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
 
 // Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
