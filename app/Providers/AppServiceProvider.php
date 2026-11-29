@@ -31,8 +31,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
 
-        // Login: per kombinasi email + IP (cegah brute force)
+        // Login: per kombinasi email/NIM/NIDN + IP (cegah brute force)
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
+            ->by(mb_strtolower((string) $request->input('login', $request->input('email'))).'|'.$request->ip()));
+
+        // Lupa/atur ulang kata sandi
+        RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(5)
             ->by(mb_strtolower((string) $request->input('email')).'|'.$request->ip()));
 
         // Upload file: lebih ketat
