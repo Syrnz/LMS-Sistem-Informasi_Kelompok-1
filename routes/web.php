@@ -18,7 +18,7 @@ Route::middleware('guest')->group(function () {
         ]);
 
         // SEMENTARA: nanti tambahkan syarat is_active = true saat kolomnya ada.
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (Auth::attempt([...$credentials, 'is_active' => true], $request->boolean('remember'))) {
             $request->session()->regenerate();
 
             return redirect()->intended('/dashboard');
