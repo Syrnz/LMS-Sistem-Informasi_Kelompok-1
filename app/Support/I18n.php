@@ -33,7 +33,7 @@ class I18n
         }, $text);
 
         foreach ($params as $name => $value) {
-            $text = str_replace('{' . $name . '}', (string) $value, $text);
+            $text = str_replace('{'.$name.'}', (string) $value, $text);
         }
 
         return $text;

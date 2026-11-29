@@ -34,15 +34,15 @@ class AsChild
                 continue;
             }
             // The component's attributes replace the same attributes on the child.
-            $existing = preg_replace('/\s' . preg_quote($name, '/') . '(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+))?(?=\s|$)/', '', $existing);
-            $out .= $value === true ? " {$name}" : ' ' . $name . '="' . e((string) $value) . '"';
+            $existing = preg_replace('/\s'.preg_quote($name, '/').'(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+))?(?=\s|$)/', '', $existing);
+            $out .= $value === true ? " {$name}" : ' '.$name.'="'.e((string) $value).'"';
         }
 
         $class = TwMerge::merge($classes, $existingClass);
         if ($class !== '') {
-            $out .= ' class="' . e($class) . '"';
+            $out .= ' class="'.e($class).'"';
         }
 
-        return '<' . $tag . $out . $existing . ($selfClose ? ' /' : '') . '>' . substr($html, strlen($whole));
+        return '<'.$tag.$out.$existing.($selfClose ? ' /' : '').'>'.substr($html, strlen($whole));
     }
 }
