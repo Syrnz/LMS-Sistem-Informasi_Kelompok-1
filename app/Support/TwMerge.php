@@ -68,7 +68,7 @@ class TwMerge
         for ($i = count($tokens) - 1; $i >= 0; $i--) {
             [$variants, $important, $base] = self::parse($tokens[$i]);
             $group = self::group($base);
-            $key = $variants . '|' . ($important ? '!' : '') . '|' . ($group ?? 'raw:' . $base);
+            $key = $variants.'|'.($important ? '!' : '').'|'.($group ?? 'raw:'.$base);
 
             if (isset($seen[$key])) {
                 continue;
@@ -77,7 +77,7 @@ class TwMerge
 
             if ($group !== null && isset(self::CONFLICTS[$group])) {
                 foreach (self::CONFLICTS[$group] as $overridden) {
-                    $seen[$variants . '|' . ($important ? '!' : '') . '|' . $overridden] = true;
+                    $seen[$variants.'|'.($important ? '!' : '').'|'.$overridden] = true;
                 }
             }
 
@@ -153,10 +153,10 @@ class TwMerge
             '/^border-t(-\d+)?$/' => 'border-w-t', '/^border-r(-\d+)?$/' => 'border-w-r', '/^border-b(-\d+)?$/' => 'border-w-b', '/^border-l(-\d+)?$/' => 'border-w-l', '/^border-s(-\d+)?$/' => 'border-w-s', '/^border-e(-\d+)?$/' => 'border-w-e',
             '/^border-x(-\d+)?$/' => 'border-w-x', '/^border-y(-\d+)?$/' => 'border-w-y',
             '/^border-(solid|dashed|dotted|double|none|hidden)$/' => 'border-style',
-            '/^border-' . $color . '/' => 'border-color',
+            '/^border-'.$color.'/' => 'border-color',
             '/^shadow(-|$)/' => 'shadow',
             '/^ring(-\d+)?$/' => 'ring-w',
-            '/^ring-' . $color . '/' => 'ring-color',
+            '/^ring-'.$color.'/' => 'ring-color',
             '/^opacity-/' => 'opacity',
             '/^z-/' => 'z',
             '/^(flex-row|flex-col|flex-row-reverse|flex-col-reverse)$/' => 'flex-direction',
@@ -191,7 +191,7 @@ class TwMerge
                 if ($group === '__arbitrary') {
                     preg_match('/^\[([a-z-]+):/', $b, $m);
 
-                    return 'arbitrary-' . $m[1];
+                    return 'arbitrary-'.$m[1];
                 }
 
                 return $group;

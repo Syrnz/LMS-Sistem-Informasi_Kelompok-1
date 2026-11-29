@@ -3,11 +3,9 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-// Route::get('/', function () {
-//     return view('welcome');
-// });
-
+// SEMENTARA sampai modul Auth (Fase 2) dan landing page (Fase 8) dikerjakan.
 Route::redirect('/', '/dashboard');
 
 Route::middleware('guest')->group(function () {
@@ -27,7 +25,7 @@ Route::middleware('guest')->group(function () {
         }
 
         return back()->withErrors(['email' => 'Email atau kata sandi salah.'])->onlyInput('email');
-    })->middleware('throttle:5,1');
+    })->middleware('throttle:login');
 });
 
 Route::middleware('auth')->group(function () {
@@ -42,5 +40,11 @@ Route::middleware('auth')->group(function () {
     })->name('logout');
 });
 
-// Halaman error 404 contoh (opsional, untuk melihat tampilannya)
-Route::fallback(fn() => response()->view('errors.404-page', [], 404));
+// Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
+Route::fallback(function (Request $request) {
+    if ($request->is('api/*')) {
+        throw new NotFoundHttpException;
+    }
+
+    return response()->view('errors.404-page', [], 404);
+});
