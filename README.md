@@ -56,3 +56,15 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+# Pustaka & Template Pihak Ketiga
+
+| Nama | Digunakan untuk | Lisensi | Sumber |
+|---|---|---|---|
+| TailAdmin Laravel (Free) v1.3.1 | Kerangka dashboard (layout, komponen UI Blade, gaya) | MIT (c) 2025 TailAdmin | https://github.com/tailadmin/tailadmin-laravel |
+| Preline UI | Landing page (ditambahkan kemudian) | MIT + Preline UI Fair Use License | https://preline.co |
+
+File lisensi TailAdmin: `docs/licenses/TAILADMIN_LICENSE.txt`
+
+Bagian TailAdmin yang dipakai dimodifikasi oleh tim: sidebar berbasis config & role, header/notifikasi memakai data asli, teks Bahasa Indonesia,
+halaman login disederhanakan, logo diganti logo prodi.
