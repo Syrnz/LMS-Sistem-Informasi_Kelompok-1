@@ -65,10 +65,16 @@
                         class="bg-gray-800 hover:bg-gray-700 h-10 rounded-lg px-4 text-sm font-medium text-white dark:bg-white/10">Terapkan</button>
                 </form>
                 @can('create', App\Models\User::class)
-                    <a href="{{ route('admin.users.create') }}"
-                        class="bg-brand-500 shadow-theme-xs hover:bg-brand-600 inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium text-white transition">
-                        + Tambah pengguna
-                    </a>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <a href="{{ route('admin.users.import', $fixedRole ? ['type' => $fixedRole] : []) }}"
+                            class="shadow-theme-xs inline-flex h-10 items-center rounded-lg border border-gray-300 px-4 text-sm font-medium whitespace-nowrap text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+                            Impor CSV
+                        </a>
+                        <a href="{{ route('admin.users.create') }}"
+                            class="bg-brand-500 shadow-theme-xs hover:bg-brand-600 inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium whitespace-nowrap text-white transition">
+                            + Tambah pengguna
+                        </a>
+                    </div>
                 @endcan
             </div>
 

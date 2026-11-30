@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\StudyProgramLookupController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\UserImportController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,7 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
     Route::middleware('can:manage users')->group(function () {
         Route::get('study-programs', StudyProgramLookupController::class)->name('study-programs.index');
 
+        Route::post('users/import', UserImportController::class.'@store')->middleware('throttle:uploads')->name('users.import');
         Route::apiResource('users', UserController::class)->names('users');
         Route::post('users/{user}/restore', [UserController::class, 'restore'])->withTrashed()->name('users.restore');
         Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
