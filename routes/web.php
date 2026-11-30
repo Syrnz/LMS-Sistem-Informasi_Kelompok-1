@@ -4,13 +4,14 @@ use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
+use App\Http\Controllers\Web\LandingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-// SEMENTARA sampai landing page (Fase 8) dikerjakan.
-Route::redirect('/', '/dashboard');
+// Publik: landing page prodi (event, seminar, pengumuman)
+Route::get('/', [LandingController::class, 'index'])->name('landing');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');

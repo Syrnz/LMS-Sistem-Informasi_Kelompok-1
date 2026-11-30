@@ -22,7 +22,7 @@ class LoginController extends Controller
         $auth->login($user, $request->boolean('remember'), $request);
 
         // Akun yang wajib ganti sandi dialihkan oleh middleware EnsurePasswordIsChanged.
-        return redirect()->intended(route('dashboard'));
+        return redirect()->route('dashboard');
     }
 
     public function destroy(Request $request, AuthService $auth): RedirectResponse
