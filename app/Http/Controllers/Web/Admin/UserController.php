@@ -22,10 +22,17 @@ class UserController extends Controller
 
     public function index(IndexUsersRequest $request): View
     {
+        $filters = $request->validated();
+        $fixedRole = $request->route('role'); // diisi route /admin/mahasiswa dan /admin/dosen
+        if ($fixedRole) {
+            $filters['role'] = $fixedRole;
+        }
+
         return view('admin.users.index', [
             'title' => 'Akun Pengguna',
-            'users' => $this->users->paginate($request->user(), $request->validated(), (int) $request->input('per_page', 15)),
-            'filters' => $request->validated(),
+            'users' => $this->users->paginate($request->user(), $filters, (int) $request->input('per_page', 15)),
+            'filters' => $filters,
+            'fixedRole' => $fixedRole,
             'roles' => RoleName::cases(),
             'programs' => $this->programsFor($request->user()),
         ]);

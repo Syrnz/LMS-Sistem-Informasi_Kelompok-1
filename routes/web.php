@@ -43,6 +43,12 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::post('/{user}/pulihkan', [AdminUserController::class, 'restore'])->withTrashed()->name('restore');
         Route::post('/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('reset-password');
     });
+
+    // Daftar terfilter dengan path sendiri (agar menu sidebar bisa menandai item aktif lewat path).
+    Route::middleware('can:manage users')->name('admin.users.')->group(function () {
+        Route::get('/admin/mahasiswa', [AdminUserController::class, 'index'])->defaults('role', 'mahasiswa')->name('students');
+        Route::get('/admin/dosen', [AdminUserController::class, 'index'])->defaults('role', 'dosen')->name('lecturers');
+    });
 });
 
 // Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
