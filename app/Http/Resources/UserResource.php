@@ -12,7 +12,7 @@ class UserResource extends JsonResource
     /** Bentuk array siap pakai untuk ApiController::data(). */
     public static function profileOf(User $user): array
     {
-        return (new self($user->loadMissing(['student.studyProgram', 'lecturer.studyProgram'])))->resolve();
+        return (new self($user->loadMissing(['student.studyProgram', 'lecturer.studyProgram', 'studyPrograms'])))->resolve();
     }
 
     public function toArray(Request $request): array
@@ -26,6 +26,8 @@ class UserResource extends JsonResource
             'roles' => $this->getRoleNames()->values(),
             'permissions' => $this->getAllPermissions()->pluck('name')->values(),
             'profile' => $this->profile(),
+            'managed_study_program_ids' => $this->relationLoaded('studyPrograms') ? $this->studyPrograms->pluck('id')->values() : null,
+            'deleted_at' => $this->deleted_at?->toIso8601String(),
         ];
     }
 

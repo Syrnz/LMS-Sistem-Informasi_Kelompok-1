@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
@@ -30,6 +31,18 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::put('/password/change', [ChangePasswordController::class, 'update'])->name('password.change.update');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+
+    // Administrasi pengguna
+    Route::middleware('can:manage users')->prefix('admin/pengguna')->name('admin.users.')->group(function () {
+        Route::get('/', [AdminUserController::class, 'index'])->name('index');
+        Route::get('/tambah', [AdminUserController::class, 'create'])->name('create');
+        Route::post('/', [AdminUserController::class, 'store'])->name('store');
+        Route::get('/{user}/ubah', [AdminUserController::class, 'edit'])->name('edit');
+        Route::put('/{user}', [AdminUserController::class, 'update'])->name('update');
+        Route::delete('/{user}', [AdminUserController::class, 'destroy'])->name('destroy');
+        Route::post('/{user}/pulihkan', [AdminUserController::class, 'restore'])->withTrashed()->name('restore');
+        Route::post('/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('reset-password');
+    });
 });
 
 // Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
