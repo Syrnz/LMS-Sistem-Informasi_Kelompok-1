@@ -102,6 +102,7 @@ return [
                         ['name' => 'Semester', 'path' => '/admin/semester'],
                         ['name' => 'Mata Kuliah', 'path' => '/admin/mata-kuliah'],
                         ['name' => 'Kelas Perkuliahan', 'path' => '/admin/kelas'],
+                        ['name' => 'Impor CSV', 'path' => '/admin/pengguna/impor'],
                     ],
                 ],
                 [

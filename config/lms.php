@@ -15,4 +15,16 @@ return [
         explode(',', (string) env('LMS_ALLOWED_EMAIL_DOMAINS', ''))
     ))),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Impor pengguna dari CSV
+    |--------------------------------------------------------------------------
+    | Tiap akun baru memerlukan hash bcrypt (lambat by design), jadi jumlah baris
+    | per unggahan dibatasi. Pecah file besar menjadi beberapa bagian.
+    */
+    'import' => [
+        'max_rows' => (int) env('LMS_IMPORT_MAX_ROWS', 200),
+        'max_kb' => (int) env('LMS_IMPORT_MAX_KB', 512),
+    ],
+
 ];

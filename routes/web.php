@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
@@ -38,6 +39,15 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/', [AdminUserController::class, 'index'])->name('index');
         Route::get('/tambah', [AdminUserController::class, 'create'])->name('create');
         Route::post('/', [AdminUserController::class, 'store'])->name('store');
+
+        // Impor CSV (path statis, aman dari bentrok dengan /{user}/...)
+        Route::get('/impor', [AdminUserImportController::class, 'create'])->name('import');
+        Route::post('/impor', [AdminUserImportController::class, 'store'])->middleware('throttle:uploads')->name('import.store');
+        Route::get('/impor/hasil', [AdminUserImportController::class, 'result'])->name('import.result');
+        Route::get('/impor/hasil/sandi', [AdminUserImportController::class, 'credentials'])->name('import.credentials');
+        Route::get('/impor/hasil/gagal', [AdminUserImportController::class, 'failures'])->name('import.failures');
+        Route::get('/impor/template/{type}', [AdminUserImportController::class, 'template'])->name('import.template');
+
         Route::get('/{user}/ubah', [AdminUserController::class, 'edit'])->name('edit');
         Route::put('/{user}', [AdminUserController::class, 'update'])->name('update');
         Route::delete('/{user}', [AdminUserController::class, 'destroy'])->name('destroy');
