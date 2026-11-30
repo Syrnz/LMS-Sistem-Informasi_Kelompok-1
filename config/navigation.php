@@ -89,8 +89,8 @@ return [
                     'permissions' => ['manage users'],
                     'subItems' => [
                         ['name' => 'Akun Pengguna', 'path' => '/admin/pengguna'],
-                        ['name' => 'Mahasiswa', 'path' => '/admin/pengguna?role=mahasiswa'],
-                        ['name' => 'Dosen', 'path' => '/admin/pengguna?role=dosen'],
+                        ['name' => 'Mahasiswa',     'path' => '/admin/mahasiswa'],
+                        ['name' => 'Dosen',         'path' => '/admin/dosen'],
                     ],
                 ],
                 [

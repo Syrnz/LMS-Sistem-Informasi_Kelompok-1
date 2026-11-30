@@ -85,3 +85,14 @@ it('Admin Prodi hanya melihat pengguna pada prodinya di halaman admin', function
         ->assertSee('Dalam Cakupan')
         ->assertDontSee('Luar Cakupan');
 });
+
+it('halaman /admin/mahasiswa dan /admin/dosen otomatis memfilter role', function () {
+    $mhs = makeStudentUser('220411100046', ['name' => 'Mhs Satu']);
+    $mhs->assignRole('mahasiswa');
+    $dosen = makeLecturerUser('0712345604', ['name' => 'Dosen Satu']);
+    $dosen->assignRole('dosen');
+    $admin = makeSuperAdmin();
+
+    $this->actingAs($admin)->get('/admin/mahasiswa')->assertOk()->assertSee('Mhs Satu')->assertDontSee('Dosen Satu');
+    $this->actingAs($admin)->get('/admin/dosen')->assertOk()->assertSee('Dosen Satu')->assertDontSee('Mhs Satu');
+});
