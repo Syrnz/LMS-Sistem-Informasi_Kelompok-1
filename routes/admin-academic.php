@@ -3,6 +3,8 @@
 use App\Http\Controllers\Web\Admin\AcademicYearController;
 use App\Http\Controllers\Web\Admin\CourseController;
 use App\Http\Controllers\Web\Admin\CourseOfferingController;
+use App\Http\Controllers\Web\Admin\EnrollmentController;
+use App\Http\Controllers\Web\Admin\OfferingScheduleController;
 use App\Http\Controllers\Web\Admin\SemesterController;
 use App\Http\Controllers\Web\Admin\StudyProgramController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -54,6 +56,12 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::post('/{course_offering}/dosen', [CourseOfferingController::class, 'assignLecturer'])->name('lecturers.store');
             Route::put('/{course_offering}/dosen/{offering_lecturer}', [CourseOfferingController::class, 'updateLecturerRole'])->name('lecturers.update');
             Route::delete('/{course_offering}/dosen/{offering_lecturer}', [CourseOfferingController::class, 'removeLecturer'])->name('lecturers.destroy');
+            Route::post('/{course_offering}/jadwal', [OfferingScheduleController::class, 'store'])->name('schedules.store');
+            Route::put('/{course_offering}/jadwal/{offering_schedule}', [OfferingScheduleController::class, 'update'])->name('schedules.update');
+            Route::delete('/{course_offering}/jadwal/{offering_schedule}', [OfferingScheduleController::class, 'destroy'])->name('schedules.destroy');
+            Route::post('/{course_offering}/peserta', [EnrollmentController::class, 'store'])->name('enrollments.store');
+            Route::put('/{course_offering}/peserta/{enrollment}', [EnrollmentController::class, 'update'])->name('enrollments.update');
+            Route::delete('/{course_offering}/peserta/{enrollment}', [EnrollmentController::class, 'destroy'])->name('enrollments.destroy');
         });
     });
 

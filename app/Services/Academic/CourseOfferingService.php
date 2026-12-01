@@ -28,7 +28,7 @@ class CourseOfferingService
     {
         $query = $this->scope->constrainOfferings(CourseOffering::query(), $actor)
             ->with(['course.studyProgram', 'semester.academicYear'])
-            ->withCount('offeringLecturers');
+            ->withCount(['offeringLecturers', 'enrollments']);
 
         if (! empty($filters['course_id'])) {
             $course = Course::findOrFail($filters['course_id']);
@@ -201,6 +201,7 @@ class CourseOfferingService
         return $this->hasIdentityDependencies($offering)
             || $this->hasRows('assessment_items', $offering)
             || $this->hasRows('discussion_threads', $offering)
+            || $this->hasRows('offering_schedules', $offering)
             || $this->hasRows('offering_lecturers', $offering);
     }
 

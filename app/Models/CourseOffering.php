@@ -32,4 +32,14 @@ class CourseOffering extends Model
     {
         return $this->hasMany(OfferingLecturer::class);
     }
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(OfferingSchedule::class);
+    }
 }

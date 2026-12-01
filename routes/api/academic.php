@@ -3,7 +3,9 @@
 use App\Http\Controllers\Api\V1\AcademicYearController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\CourseOfferingController;
+use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\OfferingLecturerController;
+use App\Http\Controllers\Api\V1\OfferingScheduleController;
 use App\Http\Controllers\Api\V1\SemesterController;
 use App\Http\Controllers\Api\V1\StudyProgramController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -28,6 +30,16 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::post('course-offerings/{course_offering}/lecturers', [OfferingLecturerController::class, 'store'])->name('course-offerings.lecturers.store');
         Route::put('course-offerings/{course_offering}/lecturers/{offering_lecturer}', [OfferingLecturerController::class, 'update'])->name('course-offerings.lecturers.update');
         Route::delete('course-offerings/{course_offering}/lecturers/{offering_lecturer}', [OfferingLecturerController::class, 'destroy'])->name('course-offerings.lecturers.destroy');
+
+        Route::get('course-offerings/{course_offering}/schedules', [OfferingScheduleController::class, 'index'])->name('course-offerings.schedules.index');
+        Route::post('course-offerings/{course_offering}/schedules', [OfferingScheduleController::class, 'store'])->name('course-offerings.schedules.store');
+        Route::put('course-offerings/{course_offering}/schedules/{offering_schedule}', [OfferingScheduleController::class, 'update'])->name('course-offerings.schedules.update');
+        Route::delete('course-offerings/{course_offering}/schedules/{offering_schedule}', [OfferingScheduleController::class, 'destroy'])->name('course-offerings.schedules.destroy');
+
+        Route::get('course-offerings/{course_offering}/enrollments', [EnrollmentController::class, 'index'])->name('course-offerings.enrollments.index');
+        Route::post('course-offerings/{course_offering}/enrollments', [EnrollmentController::class, 'store'])->name('course-offerings.enrollments.store');
+        Route::put('course-offerings/{course_offering}/enrollments/{enrollment}', [EnrollmentController::class, 'update'])->name('course-offerings.enrollments.update');
+        Route::delete('course-offerings/{course_offering}/enrollments/{enrollment}', [EnrollmentController::class, 'destroy'])->name('course-offerings.enrollments.destroy');
     });
 
     // GET /study-programs (daftar untuk dropdown) sudah ada di v1.php, jadi tanpa index di sini.
