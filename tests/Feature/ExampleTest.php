@@ -1,5 +1,5 @@
 <?php
 
-it('mengarahkan root ke dashboard', function () {
-    $this->get('/')->assertRedirect('/dashboard');
+it('menampilkan halaman landing pada root', function () {
+    $this->get('/')->assertOk();
 });

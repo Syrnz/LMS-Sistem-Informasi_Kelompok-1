@@ -94,6 +94,12 @@ return [
                     ],
                 ],
                 [
+                    'icon' => 'tables',
+                    'name' => 'Program Studi',
+                    'path' => '/admin/prodi',
+                    'permissions' => ['manage study programs'],
+                ],
+                [
                     'icon' => 'pages',
                     'name' => 'Akademik',
                     'permissions' => ['manage academic data'],

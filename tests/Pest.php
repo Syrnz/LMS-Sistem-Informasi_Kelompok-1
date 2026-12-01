@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\AcademicYear;
 use App\Models\Lecturer;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudyProgram;
 use App\Models\User;
@@ -66,7 +68,13 @@ function otherProgram(): StudyProgram
 
 function makeSuperAdmin(): User
 {
-    $user = User::factory()->create(['name' => 'Super Admin Uji', 'email' => 'super@trunojoyo.ac.id', 'password' => TEST_PASSWORD]);
+    $user = User::where('email', 'super@trunojoyo.ac.id')->first()
+        ?? User::factory()->create([
+            'name' => 'Super Admin Uji',
+            'email' => 'super@trunojoyo.ac.id',
+            'password' => TEST_PASSWORD,
+        ]);
+
     $user->assignRole('super_admin');
 
     return $user;
@@ -75,15 +83,19 @@ function makeSuperAdmin(): User
 /** Admin Prodi dengan scope ke prodi yang diberikan. */
 function makeAdminProdi(StudyProgram $program, string $email = 'adminprodi@trunojoyo.ac.id'): User
 {
-    $user = User::factory()->create(['name' => 'Admin Prodi Uji', 'email' => $email, 'password' => TEST_PASSWORD]);
+    $user = User::where('email', $email)->first()
+        ?? User::factory()->create([
+            'name' => 'Admin Prodi Uji',
+            'email' => $email,
+            'password' => TEST_PASSWORD,
+        ]);
+
     $user->assignRole('admin_prodi');
 
-    DB::table('user_study_programs')->insert([
-        'id' => (string) Str::uuid(),
-        'user_id' => $user->id,
-        'study_program_id' => $program->id,
-        'created_at' => now(),
-    ]);
+    DB::table('user_study_programs')->updateOrInsert(
+        ['user_id' => $user->id, 'study_program_id' => $program->id],
+        ['id' => (string) Str::uuid(), 'created_at' => now()]
+    );
 
     return $user;
 }
@@ -100,4 +112,67 @@ function studentPayload(array $override = []): array
         'nim' => '220411100001',
         'entry_year' => 2022,
     ];
+}
+
+// ---------------------------------------------------------------- Fase 3A: data akademik
+
+/** Tahun akademik 2025/2026 (nonaktif) kecuali di-override. */
+function academicYearFixture(array $override = []): AcademicYear
+{
+    return AcademicYear::create($override + [
+        'name' => '2025/2026',
+        'start_date' => '2025-08-01',
+        'end_date' => '2026-07-31',
+        'is_active' => false,
+    ]);
+}
+
+/** Semester ganjil dalam $year (nonaktif) kecuali di-override. */
+function semesterFixture(AcademicYear $year, array $override = []): Semester
+{
+    return Semester::create($override + [
+        'academic_year_id' => $year->id,
+        'code' => 'ganjil',
+        'name' => 'Ganjil ' . $year->name,
+        'start_date' => '2025-08-01',
+        'end_date' => '2026-01-31',
+        'is_active' => false,
+    ]);
+}
+
+/** Satu kelas perkuliahan (beserta mata kuliahnya) pada $semester; mengembalikan id kelas. */
+function offeringFixture(Semester $semester): string
+{
+    $courseId = (string) Str::uuid();
+    $offeringId = (string) Str::uuid();
+
+    DB::table('courses')->insert([
+        'id' => $courseId,
+        'study_program_id' => studyProgram()->id,
+        'code' => 'SI101',
+        'name' => 'Pengantar Sistem Informasi',
+        'credits' => 3,
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('course_offerings')->insert([
+        'id' => $offeringId,
+        'course_id' => $courseId,
+        'semester_id' => $semester->id,
+        'class_code' => 'A',
+        'capacity' => 40,
+        'delivery_mode' => 'offline',
+        'status' => 'draft',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    return $offeringId;
+}
+
+/** Request API sebagai $user (cookie session + header same-origin Sanctum). */
+function asAcademic(User $user)
+{
+    return test()->actingAs($user, 'web')->withHeaders(statefulHeaders());
 }

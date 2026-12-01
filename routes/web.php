@@ -62,6 +62,8 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     });
 });
 
+require __DIR__.'/admin-academic.php';
+
 // Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
 Route::fallback(function (Request $request) {
     if ($request->is('api/*')) {
