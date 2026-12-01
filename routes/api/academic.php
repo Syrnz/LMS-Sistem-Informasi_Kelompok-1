@@ -1,0 +1,29 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AcademicYearController;
+use App\Http\Controllers\Api\V1\SemesterController;
+use App\Http\Controllers\Api\V1\StudyProgramController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
+use Illuminate\Support\Facades\Route;
+
+/*
+| API data akademik. Dimuat dari routes/api/v1.php dengan satu baris (prefix /api/v1 dan nama api.v1.* ikut):
+|     require __DIR__.'/academic.php';
+*/
+Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(function () {
+    Route::middleware('can:manage academic data')->group(function () {
+        Route::apiResource('academic-years', AcademicYearController::class)
+            ->parameters(['academic-years' => 'academic_year'])->names('academic-years');
+        Route::post('academic-years/{academic_year}/activate', [AcademicYearController::class, 'activate'])->name('academic-years.activate');
+
+        Route::apiResource('semesters', SemesterController::class)
+            ->parameters(['semesters' => 'semester'])->names('semesters');
+        Route::post('semesters/{semester}/activate', [SemesterController::class, 'activate'])->name('semesters.activate');
+    });
+
+    // GET /study-programs (daftar untuk dropdown) sudah ada di v1.php, jadi tanpa index di sini.
+    Route::middleware('can:manage study programs')->group(function () {
+        Route::apiResource('study-programs', StudyProgramController::class)->except('index')
+            ->parameters(['study-programs' => 'study_program'])->names('study-programs');
+    });
+});

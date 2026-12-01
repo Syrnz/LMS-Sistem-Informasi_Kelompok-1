@@ -12,6 +12,7 @@ class RolesAndPermissionsSeeder extends Seeder
     /** Permission awal. Tambah di sini saat modul baru dikerjakan. */
     private const PERMISSIONS = [
         'manage users',
+        'manage study programs',
         'manage academic data',
         'manage announcements',
         'manage events',
