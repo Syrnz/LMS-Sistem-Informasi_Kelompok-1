@@ -41,7 +41,7 @@ class CourseOfferingController extends ApiController
             'course.studyProgram',
             'semester.academicYear',
             'offeringLecturers.lecturer',
-        ])))->resolve());
+        ])->loadCount(['offeringLecturers', 'enrollments'])))->resolve());
     }
 
     public function store(CourseOfferingRequest $request): JsonResponse

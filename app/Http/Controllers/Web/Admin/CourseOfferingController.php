@@ -8,6 +8,8 @@ use App\Http\Requests\Academic\OfferingLecturerRequest;
 use App\Models\CourseOffering;
 use App\Models\OfferingLecturer;
 use App\Services\Academic\CourseOfferingService;
+use App\Services\Academic\EnrollmentService;
+use App\Services\Academic\OfferingScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,7 +17,11 @@ use Illuminate\View\View;
 
 class CourseOfferingController extends Controller
 {
-    public function __construct(private readonly CourseOfferingService $offerings) {}
+    public function __construct(
+        private readonly CourseOfferingService $offerings,
+        private readonly OfferingScheduleService $schedules,
+        private readonly EnrollmentService $enrollments,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -54,11 +60,19 @@ class CourseOfferingController extends Controller
     {
         $this->offerings->ensureAccess($course_offering, $request->user());
         $course_offering->load(['course.studyProgram', 'semester.academicYear', 'offeringLecturers.lecturer']);
+        $enrollmentFilters = $request->validate([
+            'q' => ['nullable', 'string', 'max:150'],
+            'status' => ['nullable', Rule::in(['active', 'dropped', 'completed'])],
+        ]);
 
         return view('admin.course-offerings.show', [
             'title' => 'Detail Kelas Perkuliahan',
             'item' => $course_offering,
             'lecturers' => $this->offerings->lecturers($request->user()),
+            'schedules' => $this->schedules->list($course_offering, $request->user()),
+            'enrollments' => $this->enrollments->paginate($course_offering, $enrollmentFilters, $request->user()),
+            'availableStudents' => $this->enrollments->availableStudents($course_offering, $request->user()),
+            'enrollmentFilters' => $enrollmentFilters,
         ]);
     }
 

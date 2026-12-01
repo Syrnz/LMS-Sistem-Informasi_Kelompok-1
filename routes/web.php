@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
 use App\Http\Controllers\Web\LandingController;
+use App\Http\Controllers\Web\MyClassController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,11 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::put('/password/change', [ChangePasswordController::class, 'update'])->name('password.change.update');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+
+    Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
+        Route::get('/', [MyClassController::class, 'index'])->name('index');
+        Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
+    });
 
     // Administrasi pengguna
     Route::middleware('can:manage users')->prefix('admin/pengguna')->name('admin.users.')->group(function () {

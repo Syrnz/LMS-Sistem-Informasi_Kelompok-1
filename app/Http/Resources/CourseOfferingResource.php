@@ -29,6 +29,9 @@ class CourseOfferingResource extends JsonResource
             'delivery_mode' => $this->delivery_mode,
             'status' => $this->status,
             'lecturers' => OfferingLecturerResource::collection($this->whenLoaded('offeringLecturers')),
+            'schedules' => OfferingScheduleResource::collection($this->whenLoaded('schedules')),
+            'enrollments_count' => $this->whenCounted('enrollments'),
+            'enrollments' => EnrollmentResource::collection($this->whenLoaded('enrollments')),
         ];
     }
 }

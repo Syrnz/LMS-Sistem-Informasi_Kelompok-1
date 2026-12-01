@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\MyClassController;
 use App\Http\Controllers\Api\V1\StudyProgramLookupController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\UserImportController;
@@ -19,6 +20,11 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
     Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::get('me', MeController::class)->name('me');
     Route::put('me/password', ChangePasswordController::class)->name('me.password');
+
+    Route::middleware('role:dosen|mahasiswa')->prefix('my-classes')->name('my-classes.')->group(function () {
+        Route::get('/', [MyClassController::class, 'index'])->name('index');
+        Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
+    });
 
     // Manajemen pengguna (permission "manage users"; cakupan prodi diatur UserPolicy)
     Route::middleware('can:manage users')->group(function () {
