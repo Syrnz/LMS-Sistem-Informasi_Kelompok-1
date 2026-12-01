@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Web\Admin\AcademicYearController;
+use App\Http\Controllers\Web\Admin\CourseController;
+use App\Http\Controllers\Web\Admin\CourseOfferingController;
 use App\Http\Controllers\Web\Admin\SemesterController;
 use App\Http\Controllers\Web\Admin\StudyProgramController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -30,6 +32,28 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::put('/{semester}', [SemesterController::class, 'update'])->name('update');
             Route::delete('/{semester}', [SemesterController::class, 'destroy'])->name('destroy');
             Route::post('/{semester}/aktifkan', [SemesterController::class, 'activate'])->name('activate');
+        });
+
+        Route::prefix('admin/mata-kuliah')->name('admin.courses.')->group(function () {
+            Route::get('/', [CourseController::class, 'index'])->name('index');
+            Route::get('/tambah', [CourseController::class, 'create'])->name('create');
+            Route::post('/', [CourseController::class, 'store'])->name('store');
+            Route::get('/{course}/ubah', [CourseController::class, 'edit'])->name('edit');
+            Route::put('/{course}', [CourseController::class, 'update'])->name('update');
+            Route::delete('/{course}', [CourseController::class, 'destroy'])->name('destroy');
+        });
+
+        Route::prefix('admin/kelas')->name('admin.course-offerings.')->group(function () {
+            Route::get('/', [CourseOfferingController::class, 'index'])->name('index');
+            Route::get('/tambah', [CourseOfferingController::class, 'create'])->name('create');
+            Route::post('/', [CourseOfferingController::class, 'store'])->name('store');
+            Route::get('/{course_offering}/ubah', [CourseOfferingController::class, 'edit'])->name('edit');
+            Route::put('/{course_offering}', [CourseOfferingController::class, 'update'])->name('update');
+            Route::delete('/{course_offering}', [CourseOfferingController::class, 'destroy'])->name('destroy');
+            Route::get('/{course_offering}', [CourseOfferingController::class, 'show'])->name('show');
+            Route::post('/{course_offering}/dosen', [CourseOfferingController::class, 'assignLecturer'])->name('lecturers.store');
+            Route::put('/{course_offering}/dosen/{offering_lecturer}', [CourseOfferingController::class, 'updateLecturerRole'])->name('lecturers.update');
+            Route::delete('/{course_offering}/dosen/{offering_lecturer}', [CourseOfferingController::class, 'removeLecturer'])->name('lecturers.destroy');
         });
     });
 

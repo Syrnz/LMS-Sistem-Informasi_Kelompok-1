@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcademicYearController;
+use App\Http\Controllers\Api\V1\CourseController;
+use App\Http\Controllers\Api\V1\CourseOfferingController;
+use App\Http\Controllers\Api\V1\OfferingLecturerController;
 use App\Http\Controllers\Api\V1\SemesterController;
 use App\Http\Controllers\Api\V1\StudyProgramController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -19,6 +22,12 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::apiResource('semesters', SemesterController::class)
             ->parameters(['semesters' => 'semester'])->names('semesters');
         Route::post('semesters/{semester}/activate', [SemesterController::class, 'activate'])->name('semesters.activate');
+
+        Route::apiResource('courses', CourseController::class);
+        Route::apiResource('course-offerings', CourseOfferingController::class);
+        Route::post('course-offerings/{course_offering}/lecturers', [OfferingLecturerController::class, 'store'])->name('course-offerings.lecturers.store');
+        Route::put('course-offerings/{course_offering}/lecturers/{offering_lecturer}', [OfferingLecturerController::class, 'update'])->name('course-offerings.lecturers.update');
+        Route::delete('course-offerings/{course_offering}/lecturers/{offering_lecturer}', [OfferingLecturerController::class, 'destroy'])->name('course-offerings.lecturers.destroy');
     });
 
     // GET /study-programs (daftar untuk dropdown) sudah ada di v1.php, jadi tanpa index di sini.

@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable(['course_id', 'semester_id', 'class_code', 'capacity', 'delivery_mode', 'status'])]
+class CourseOffering extends Model
+{
+    use HasUuids;
+
+    protected function casts(): array
+    {
+        return ['capacity' => 'integer'];
+    }
+
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class);
+    }
+
+    public function offeringLecturers(): HasMany
+    {
+        return $this->hasMany(OfferingLecturer::class);
+    }
+}
