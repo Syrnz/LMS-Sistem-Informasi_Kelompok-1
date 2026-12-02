@@ -34,6 +34,7 @@
                         <h3 class="mt-3 font-semibold text-gray-800 dark:text-white/90">{{ $offering->course->name }}</h3>
                         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Kelas {{ $offering->class_code }} · {{ $offering->course->credits }} SKS</p>
                         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $offering->semester->name }} {{ $offering->semester->academicYear?->name }}</p>
+                        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ $offering->published_sections_count }} bagian terbit · {{ $offering->published_materials_count }} materi terbit</p>
                         <a href="{{ route('my-classes.show', $offering) }}" class="mt-5 inline-flex text-sm font-medium text-brand-500 hover:text-brand-600">Buka kelas →</a>
                     </article>
                 @empty

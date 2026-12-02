@@ -18,14 +18,18 @@ class CourseSectionService
     public function __construct(private readonly AuditLogger $audit) {}
 
     /** @return Collection<int, CourseSection> */
-    public function list(CourseOffering $offering, ?User $viewer = null): Collection
+    public function list(CourseOffering $offering, ?User $viewer = null, bool $studentPreview = false): Collection
     {
         $query = $offering->sections();
 
-        if ($viewer && ! $viewer->can('viewDraftContent', $offering)) {
+        if ($studentPreview || ($viewer && ! $viewer->can('viewDraftContent', $offering))) {
             $query->where('is_published', true)
                 ->with(['materials' => fn ($materials) => $materials
                     ->where('status', 'published')
+                    ->reorder()
+                    ->orderByRaw('COALESCE(learning_materials.published_at, learning_materials.created_at)')
+                    ->orderBy('learning_materials.created_at')
+                    ->orderBy('learning_materials.id')
                     ->with('attachments.mediaFile')]);
         } else {
             $query->with('materials.attachments.mediaFile');

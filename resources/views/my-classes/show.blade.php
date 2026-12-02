@@ -7,6 +7,13 @@
     <div class="space-y-6">
         <x-common.page-breadcrumb :pageTitle="$title" />
 
+        @if ($isStudentPreview)
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-300 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-700 dark:bg-blue-900/20 dark:text-blue-200">
+                <p>Anda sedang melihat kelas dalam mode Pratinjau Mahasiswa — hanya bagian dan materi berstatus Terbit yang ditampilkan.</p>
+                <a href="{{ route('my-classes.show', $item) }}" class="font-semibold underline">Keluar dari Pratinjau</a>
+            </div>
+        @endif
+
         <section class="{{ $card }}">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -16,6 +23,11 @@
                 </div>
                 <span class="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 dark:bg-white/10 dark:text-gray-300">{{ ucfirst($item->status) }}</span>
             </div>
+            @if ($isLecturer && ! $isStudentPreview)
+                <div class="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
+                    <a href="{{ route('my-classes.show', $item) }}?preview=student" class="inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Pratinjau sebagai Mahasiswa</a>
+                </div>
+            @endif
         </section>
 
         <section class="{{ $card }}">
@@ -66,7 +78,7 @@
                 Kelas {{ $item->status === 'completed' ? 'telah selesai' : 'dibatalkan' }}. Materi dan bagian kelas hanya dapat dilihat.
             </div>
         @endif
-        @if ($isAssistant)
+        @if ($isAssistant && ! $isStudentPreview)
             <div class="rounded-xl border border-blue-300 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-700 dark:bg-blue-900/20 dark:text-blue-200">
                 Anda terdaftar sebagai asisten. Anda dapat melihat materi kelas, tetapi tidak dapat mengelola bagian maupun materi.
             </div>
@@ -116,6 +128,19 @@
                 </div>
             </div>
 
+            @if ($sections->isNotEmpty())
+                <nav aria-label="Navigasi bagian kelas" class="mt-4">
+                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Daftar bagian</p>
+                    <ul class="mt-2 flex flex-wrap gap-2">
+                        @foreach ($sections as $section)
+                            <li>
+                                <a href="#section-{{ $section->id }}" class="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">{{ $loop->iteration }}. {{ $section->title }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </nav>
+            @endif
+
             @if ($isContentManager && $sections->count() > 1)
                 <form method="POST" action="{{ route('my-classes.sections.reorder', $item) }}" class="mt-4 rounded-xl bg-gray-50 p-4 dark:bg-white/5">
                     @csrf
@@ -138,7 +163,7 @@
 
             <div class="mt-5 grid gap-5">
                 @forelse ($sections as $section)
-                    <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+                    <article id="section-{{ $section->id }}" class="scroll-mt-6 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
@@ -181,15 +206,36 @@
                                                 <h4 class="font-medium text-gray-800 dark:text-white/90">{{ $material->title }}</h4>
                                                 <span class="rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700 dark:bg-white/10 dark:text-gray-300">{{ ucfirst($material->material_type) }} · {{ ucfirst($material->status) }}</span>
                                             </div>
-                                            @if ($material->content)
-                                                <p class="mt-2 whitespace-pre-line break-words text-sm text-gray-600 dark:text-gray-400">{{ $material->content }}</p>
+                                            @if ($material->material_type === 'text' && $material->content)
+                                                <div class="mt-2 whitespace-pre-line break-words text-sm text-gray-600 dark:text-gray-400">{{ $material->content }}</div>
+                                            @elseif ($material->material_type === 'video_link' && $material->content)
+                                                @if ($material->youtubeEmbedUrl())
+                                                    <div class="mt-3 aspect-video overflow-hidden rounded-lg">
+                                                        <iframe src="{{ $material->youtubeEmbedUrl() }}" title="{{ $material->title }}" class="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                                                    </div>
+                                                @else
+                                                    <a href="{{ $material->content }}" target="_blank" rel="noopener noreferrer" class="mt-3 block rounded-lg border border-gray-200 p-3 text-sm text-brand-600 hover:bg-gray-100 dark:border-gray-700 dark:text-brand-400 dark:hover:bg-white/5">Buka video di tab baru ↗</a>
+                                                @endif
+                                                <a href="{{ $material->content }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex text-sm font-medium text-brand-500 hover:underline">Buka di Tab Baru</a>
+                                            @elseif ($material->material_type === 'external_link' && $material->content)
+                                                <a href="{{ $material->content }}" target="_blank" rel="noopener noreferrer" class="mt-3 block rounded-lg border border-gray-200 p-3 text-sm text-brand-600 hover:bg-gray-100 dark:border-gray-700 dark:text-brand-400 dark:hover:bg-white/5">Buka tautan eksternal ↗</a>
                                             @endif
                                             @if ($material->attachments->isNotEmpty())
                                                 <ul class="mt-3 grid gap-2">
                                                     @foreach ($material->attachments as $attachment)
                                                         @if ($attachment->mediaFile)
-                                                            <li class="flex flex-wrap items-center gap-2 text-sm">
-                                                                <a href="{{ route('media.download', $attachment->mediaFile) }}" class="text-brand-500 hover:underline">{{ $attachment->mediaFile->original_name }}</a>
+                                                            <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+                                                                <div>
+                                                                    <p class="font-medium text-gray-800 dark:text-white/90">{{ $attachment->mediaFile->original_name }}</p>
+                                                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                                                        @if ($attachment->mediaFile->size_bytes >= 1048576)
+                                                                            {{ number_format($attachment->mediaFile->size_bytes / 1048576, 2) }} MB
+                                                                        @else
+                                                                            {{ number_format($attachment->mediaFile->size_bytes / 1024, 1) }} KB
+                                                                        @endif
+                                                                    </p>
+                                                                </div>
+                                                                <a href="{{ route('media.download', $attachment->mediaFile) }}" class="rounded-lg bg-brand-500 px-3 py-2 text-xs font-medium text-white hover:bg-brand-600">Unduh</a>
                                                                 @if ($isContentManager)
                                                                     <form method="POST" action="{{ route('my-classes.materials.attachments.destroy', [$item, $material, $attachment->mediaFile]) }}">
                                                                         @csrf
@@ -300,7 +346,7 @@
             </div>
         </section>
 
-        @if ($isLecturer)
+        @if ($isLecturer && ! $isStudentPreview)
             <section class="{{ $card }}">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Mahasiswa Terdaftar</h2>
