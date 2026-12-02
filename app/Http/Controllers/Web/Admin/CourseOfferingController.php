@@ -7,6 +7,7 @@ use App\Http\Requests\Academic\CourseOfferingRequest;
 use App\Http\Requests\Academic\OfferingLecturerRequest;
 use App\Models\CourseOffering;
 use App\Models\OfferingLecturer;
+use App\Models\StudyProgram;
 use App\Services\Academic\CourseOfferingService;
 use App\Services\Academic\EnrollmentService;
 use App\Services\Academic\OfferingScheduleService;
@@ -64,6 +65,11 @@ class CourseOfferingController extends Controller
             'q' => ['nullable', 'string', 'max:150'],
             'status' => ['nullable', Rule::in(['active', 'dropped', 'completed'])],
         ]);
+        $studyProgramQuery = StudyProgram::query()->orderBy('code');
+
+        if (! $request->user()->hasRole('super_admin')) {
+            $studyProgramQuery->whereIn('id', $request->user()->managedStudyProgramIds());
+        }
 
         return view('admin.course-offerings.show', [
             'title' => 'Detail Kelas Perkuliahan',
@@ -71,7 +77,9 @@ class CourseOfferingController extends Controller
             'lecturers' => $this->offerings->lecturers($request->user()),
             'schedules' => $this->schedules->list($course_offering, $request->user()),
             'enrollments' => $this->enrollments->paginate($course_offering, $enrollmentFilters, $request->user()),
-            'availableStudents' => $this->enrollments->availableStudents($course_offering, $request->user()),
+            'activeEnrollmentCount' => $this->enrollments->activeCount($course_offering, $request->user()),
+            'studyPrograms' => $studyProgramQuery->get(['id', 'code', 'name']),
+            'canExpandStudyPrograms' => $request->user()->hasAnyRole(['super_admin', 'admin_prodi']),
             'enrollmentFilters' => $enrollmentFilters,
         ]);
     }

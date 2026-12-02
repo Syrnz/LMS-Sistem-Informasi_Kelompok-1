@@ -59,6 +59,9 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::post('/{course_offering}/jadwal', [OfferingScheduleController::class, 'store'])->name('schedules.store');
             Route::put('/{course_offering}/jadwal/{offering_schedule}', [OfferingScheduleController::class, 'update'])->name('schedules.update');
             Route::delete('/{course_offering}/jadwal/{offering_schedule}', [OfferingScheduleController::class, 'destroy'])->name('schedules.destroy');
+            Route::get('/{course_offering}/mahasiswa-tersedia', [EnrollmentController::class, 'available'])->name('students.available');
+            Route::post('/{course_offering}/peserta/pratinjau', [EnrollmentController::class, 'preview'])->name('enrollments.preview');
+            Route::post('/{course_offering}/peserta/status-massal', [EnrollmentController::class, 'bulkUpdate'])->name('enrollments.bulk-update');
             Route::post('/{course_offering}/peserta', [EnrollmentController::class, 'store'])->name('enrollments.store');
             Route::put('/{course_offering}/peserta/{enrollment}', [EnrollmentController::class, 'update'])->name('enrollments.update');
             Route::delete('/{course_offering}/peserta/{enrollment}', [EnrollmentController::class, 'destroy'])->name('enrollments.destroy');
