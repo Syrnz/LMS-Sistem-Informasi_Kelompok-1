@@ -4,10 +4,12 @@ use App\Models\Course;
 use App\Models\CourseOffering;
 use App\Models\Enrollment;
 use App\Models\Semester;
+use App\Models\Student;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Services\Academic\EnrollmentService;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -53,6 +55,18 @@ function siblingEnrollmentOffering(CourseOffering $offering, string $classCode, 
         'delivery_mode' => 'offline',
         'status' => 'active',
     ], $overrides));
+}
+
+function enrollmentSearchStudentFixture(string $nim, ?StudyProgram $program = null, int $entryYear = 2023, string $status = 'active'): Student
+{
+    $student = makeStudentUser($nim)->student;
+    $student->update([
+        'study_program_id' => ($program ?? studyProgram())->id,
+        'entry_year' => $entryYear,
+        'status' => $status,
+    ]);
+
+    return $student->refresh();
 }
 
 function enrollmentPayload(string ...$studentIds): array
@@ -482,5 +496,305 @@ it('menyembunyikan mahasiswa yang memiliki enrollment aktif pada kelas paralel d
 
     $availableStudents = app(EnrollmentService::class)->availableStudents($offering, $admin);
 
-    expect($availableStudents->contains('id', $student->id))->toBeFalse();
+    expect($availableStudents->getCollection()->contains('id', $student->id))->toBeFalse();
+});
+
+it('mencari mahasiswa berdasarkan nama atau NIM dan menerapkan filter angkatan serta prodi', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $program = $offering->course->studyProgram;
+    $matchingStudent = enrollmentSearchStudentFixture('221411100301', $program, 2023);
+    enrollmentSearchStudentFixture('221411100302', $program, 2022);
+    enrollmentSearchStudentFixture('221411100303', otherProgram(), 2023);
+    $url = route('admin.course-offerings.students.available', $offering);
+
+    $byName = $this->actingAs($admin)->getJson($url.'?'.http_build_query([
+        'q' => 'MAHASISWA UJI',
+        'entry_year' => 2023,
+        'study_program_id' => $program->id,
+        'all_programs' => 1,
+    ]));
+
+    $byName->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $matchingStudent->id)
+        ->assertJsonPath('data.0.study_program', $program->code);
+
+    $this->actingAs($admin)->getJson($url.'?q=M')
+        ->assertUnprocessable()->assertJsonValidationErrors('q');
+
+    $this->actingAs($admin)->getJson($url.'?'.http_build_query([
+        'q' => '221411100301',
+        'entry_year' => 2023,
+        'study_program_id' => $program->id,
+        'all_programs' => 1,
+    ]))->assertOk()->assertJsonPath('data.0.id', $matchingStudent->id);
+});
+
+it('memaginasi mahasiswa tersedia sebanyak 20 per halaman', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+
+    for ($index = 1; $index <= 21; $index++) {
+        enrollmentSearchStudentFixture('2214111003'.str_pad((string) $index, 2, '0', STR_PAD_LEFT));
+    }
+
+    $url = route('admin.course-offerings.students.available', $offering);
+    $firstPage = $this->actingAs($admin)->getJson($url);
+
+    $firstPage->assertOk()->assertJsonCount(20, 'data')
+        ->assertJsonPath('meta.per_page', 20)
+        ->assertJsonPath('meta.total', 21)
+        ->assertJsonPath('meta.current_page', 1);
+
+    $this->actingAs($admin)->getJson($url.'?page=2')
+        ->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('meta.current_page', 2);
+});
+
+it('menyaring mahasiswa yang sudah terdaftar atau aktif pada kelas paralel', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $cancelledSibling = siblingEnrollmentOffering($offering, 'C', ['status' => 'cancelled']);
+    $alreadyEnrolled = enrollmentSearchStudentFixture('221411100331');
+    $activeElsewhere = enrollmentSearchStudentFixture('221411100332');
+    $available = enrollmentSearchStudentFixture('221411100333');
+    $activeInCancelledClass = enrollmentSearchStudentFixture('221411100334');
+    enrollmentSearchStudentFixture('221411100335', status: 'inactive');
+    Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $alreadyEnrolled->id,
+        'status' => 'dropped',
+    ]);
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $activeElsewhere->id,
+        'status' => 'active',
+    ]);
+    Enrollment::create([
+        'course_offering_id' => $cancelledSibling->id,
+        'student_id' => $activeInCancelledClass->id,
+        'status' => 'active',
+    ]);
+
+    $response = $this->actingAs($admin)->getJson(route('admin.course-offerings.students.available', $offering));
+
+    $response->assertOk()->assertJsonCount(2, 'data');
+    expect(collect($response->json('data'))->pluck('id')->all())
+        ->toContain($available->id, $activeInCancelledClass->id)
+        ->not->toContain($alreadyEnrolled->id, $activeElsewhere->id);
+});
+
+it('membatasi pencarian semua prodi pada scope admin prodi', function () {
+    $courseProgram = studyProgram();
+    $secondProgram = StudyProgram::create([
+        'code' => 'BIO',
+        'name' => 'Biologi',
+        'degree_level' => 'S1',
+        'is_active' => true,
+    ]);
+    $outsideProgram = otherProgram();
+    $offering = enrollmentOfferingFixture(program: $courseProgram);
+    $admin = makeAdminProdi($courseProgram);
+    DB::table('user_study_programs')->insert([
+        'id' => (string) Str::uuid(),
+        'user_id' => $admin->id,
+        'study_program_id' => $secondProgram->id,
+        'created_at' => now(),
+    ]);
+    $courseStudent = enrollmentSearchStudentFixture('221411100341', $courseProgram);
+    $scopedStudent = enrollmentSearchStudentFixture('221411100342', $secondProgram);
+    $outsideStudent = enrollmentSearchStudentFixture('221411100343', $outsideProgram);
+    $url = route('admin.course-offerings.students.available', $offering);
+
+    $defaultScope = $this->actingAs($admin)->getJson($url);
+    $defaultScope->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $courseStudent->id);
+
+    $expandedScope = $this->actingAs($admin)->getJson($url.'?all_programs=1');
+    $expandedScope->assertOk()->assertJsonCount(2, 'data');
+    $expandedIds = collect($expandedScope->json('data'))->pluck('id')->all();
+    expect($expandedIds)->toContain($courseStudent->id, $scopedStudent->id);
+    expect($expandedIds)->not->toContain($outsideStudent->id);
+
+    $this->actingAs($admin)->getJson($url.'?'.http_build_query([
+        'all_programs' => 1,
+        'study_program_id' => $outsideProgram->id,
+    ]))->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('mempratinjau seluruh alasan penolakan NIM tanpa menyimpan enrollment', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture(capacity: 1);
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $inactive = enrollmentSearchStudentFixture('221411100351', status: 'inactive');
+    $alreadyInClass = enrollmentSearchStudentFixture('221411100352');
+    $conflicting = enrollmentSearchStudentFixture('221411100353');
+    $outsideScope = enrollmentSearchStudentFixture('221411100354', otherProgram());
+    $valid = enrollmentSearchStudentFixture('221411100355');
+    $overCapacity = enrollmentSearchStudentFixture('221411100356');
+    Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $alreadyInClass->id,
+        'status' => 'dropped',
+    ]);
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $conflicting->id,
+        'status' => 'active',
+    ]);
+    $enrollmentCount = Enrollment::count();
+    $nims = implode(', ', [
+        'TIDAKADA001',
+        $inactive->nim.'; '.$alreadyInClass->nim,
+        $conflicting->nim."\n".$outsideScope->nim,
+    ]).' '.$valid->nim.';'.$overCapacity->nim;
+
+    $response = $this->actingAs($admin)->postJson(
+        route('admin.course-offerings.enrollments.preview', $offering),
+        ['nims' => $nims],
+    );
+
+    $response->assertOk()
+        ->assertJsonPath('items.0.alasan', 'tidak_ditemukan')
+        ->assertJsonPath('items.1.alasan', 'nonaktif')
+        ->assertJsonPath('items.2.alasan', 'sudah_terdaftar_di_kelas_ini')
+        ->assertJsonPath('items.3.alasan', 'sudah_aktif_di_kelas_lain')
+        ->assertJsonPath('items.3.pesan', 'Mahasiswa sudah aktif pada kelas B.')
+        ->assertJsonPath('items.4.alasan', 'di_luar_scope')
+        ->assertJsonPath('items.5.status', 'ok')
+        ->assertJsonPath('items.6.alasan', 'melebihi_kapasitas')
+        ->assertJsonPath('valid_count', 1)
+        ->assertJsonPath('remaining_capacity', 1);
+
+    expect(Enrollment::count())->toBe($enrollmentCount);
+});
+
+it('menolak pratinjau yang berisi lebih dari 200 NIM', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $nims = collect(range(1, 201))
+        ->map(fn (int $index) => 'MISSING'.str_pad((string) $index, 4, '0', STR_PAD_LEFT))
+        ->implode(' ');
+
+    $this->actingAs($admin)->postJson(
+        route('admin.course-offerings.enrollments.preview', $offering),
+        ['nims' => $nims],
+    )->assertUnprocessable()->assertJsonValidationErrors('nims');
+
+    expect(Enrollment::count())->toBe(0);
+});
+
+it('memperbarui status batch enrollment', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $first = enrollmentSearchStudentFixture('221411100361');
+    $second = enrollmentSearchStudentFixture('221411100362');
+    $firstEnrollment = Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $first->id,
+        'status' => 'active',
+    ]);
+    $secondEnrollment = Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $second->id,
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($admin)->post(route('admin.course-offerings.enrollments.bulk-update', $offering), [
+        'enrollment_ids' => [$firstEnrollment->id, $secondEnrollment->id],
+        'status' => 'dropped',
+    ])->assertRedirect(route('admin.course-offerings.show', $offering))
+        ->assertSessionHas('status', 'Status 2 enrollment berhasil diperbarui.');
+
+    $this->assertDatabaseHas('enrollments', ['id' => $firstEnrollment->id, 'status' => 'dropped']);
+    $this->assertDatabaseHas('enrollments', ['id' => $secondEnrollment->id, 'status' => 'dropped']);
+});
+
+it('membatalkan seluruh perubahan batch status jika satu enrollment tidak valid', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $firstStudent = enrollmentSearchStudentFixture('221411100371');
+    $secondStudent = enrollmentSearchStudentFixture('221411100372');
+    $firstEnrollment = Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $firstStudent->id,
+        'status' => 'dropped',
+    ]);
+    $secondEnrollment = Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $secondStudent->id,
+        'status' => 'dropped',
+    ]);
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $secondStudent->id,
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($admin)->from(route('admin.course-offerings.show', $offering))
+        ->post(route('admin.course-offerings.enrollments.bulk-update', $offering), [
+            'enrollment_ids' => [$firstEnrollment->id, $secondEnrollment->id],
+            'status' => 'active',
+        ])
+        ->assertRedirect(route('admin.course-offerings.show', $offering))
+        ->assertSessionHasErrors('status');
+
+    $this->assertDatabaseHas('enrollments', ['id' => $firstEnrollment->id, 'status' => 'dropped']);
+    $this->assertDatabaseHas('enrollments', ['id' => $secondEnrollment->id, 'status' => 'dropped']);
+});
+
+it('menolak pencarian, pratinjau, dan aksi massal bagi pengguna tanpa izin akademik', function () {
+    $studentUser = makeStudentUser('221411100381');
+    $offering = enrollmentOfferingFixture();
+
+    $this->actingAs($studentUser)->getJson(route('admin.course-offerings.students.available', $offering))
+        ->assertForbidden();
+    $this->actingAs($studentUser)->postJson(route('admin.course-offerings.enrollments.preview', $offering), ['nims' => '221411100381'])
+        ->assertForbidden();
+    $this->actingAs($studentUser)->post(route('admin.course-offerings.enrollments.bulk-update', $offering), [
+        'enrollment_ids' => [(string) Str::uuid()],
+        'status' => 'dropped',
+    ])->assertForbidden();
+});
+
+it('membatasi aksi massal hingga 100 enrollment per permintaan', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $enrollmentIds = collect(range(1, 101))->map(fn () => (string) Str::uuid())->all();
+
+    $this->actingAs($admin)->from(route('admin.course-offerings.show', $offering))
+        ->post(route('admin.course-offerings.enrollments.bulk-update', $offering), [
+            'enrollment_ids' => $enrollmentIds,
+            'status' => 'dropped',
+        ])->assertRedirect(route('admin.course-offerings.show', $offering))
+        ->assertSessionHasErrors('enrollment_ids');
+
+    expect(Enrollment::count())->toBe(0);
+});
+
+it('menampilkan pemilih pencarian tanpa memuat mahasiswa saat halaman detail kelas dibuka', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    enrollmentSearchStudentFixture('221411100391');
+    $queries = [];
+    DB::listen(function (QueryExecuted $query) use (&$queries) {
+        $queries[] = $query->sql;
+    });
+
+    $firstResponse = $this->actingAs($admin)->get(route('admin.course-offerings.show', $offering));
+    $firstStudentQueries = count(array_filter($queries, fn (string $sql) => str_contains(strtolower($sql), 'students')));
+
+    for ($index = 1; $index <= 30; $index++) {
+        enrollmentSearchStudentFixture('2214111004'.str_pad((string) $index, 2, '0', STR_PAD_LEFT));
+    }
+
+    $queries = [];
+    $secondResponse = $this->actingAs($admin)->get(route('admin.course-offerings.show', $offering));
+    $secondStudentQueries = count(array_filter($queries, fn (string $sql) => str_contains(strtolower($sql), 'students')));
+
+    $firstResponse->assertOk()->assertSee('Cari NIM atau nama')->assertDontSee('multiple size="6"');
+    $secondResponse->assertOk();
+    expect($firstStudentQueries)->toBe(0)->and($secondStudentQueries)->toBe(0);
 });
