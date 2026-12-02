@@ -40,13 +40,16 @@ class MyClassController extends Controller
         $assignment = $user->lecturer
             ? $course_offering->offeringLecturers()->where('lecturer_id', $user->lecturer->id)->first()
             : null;
+        $isLecturer = $user->hasRole('dosen') && $assignment !== null;
+        $isStudentPreview = $isLecturer && $request->query('preview') === 'student';
 
         return view('my-classes.show', [
             'title' => 'Detail Kelas',
             'item' => $this->classes->detail($course_offering, $user),
-            'isLecturer' => $user->hasRole('dosen') && $assignment !== null,
-            'sections' => $sections->list($course_offering, $user),
-            'isContentManager' => $user->can('manageContent', $course_offering),
+            'isLecturer' => $isLecturer,
+            'isStudentPreview' => $isStudentPreview,
+            'sections' => $sections->list($course_offering, $user, $isStudentPreview),
+            'isContentManager' => ! $isStudentPreview && $user->can('manageContent', $course_offering),
             'isAssistant' => $assignment?->teaching_role === 'assistant',
         ]);
     }

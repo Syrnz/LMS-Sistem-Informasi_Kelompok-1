@@ -11,6 +11,14 @@ class MediaFilePolicy
 {
     public function download(User $user, MediaFile $media): bool
     {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('mahasiswa') && $media->materialAttachments()->exists()) {
+            return $this->canAccessAttachedMaterial($user, $media);
+        }
+
         return $this->isOwnerOrSuperAdmin($user, $media)
             || $this->canAccessAttachedMaterial($user, $media);
     }
@@ -28,25 +36,25 @@ class MediaFilePolicy
 
     private function canAccessAttachedMaterial(User $user, MediaFile $media): bool
     {
-        if ($this->canManageAttachedMaterial($user, $media)) {
-            return true;
+        if ($user->hasRole('mahasiswa')) {
+            if (! $user->student) {
+                return false;
+            }
+
+            return $this->materialQuery($media)
+                ->where('learning_materials.status', 'published')
+                ->where('course_sections.is_published', true)
+                ->where('course_offerings.status', 'active')
+                ->whereExists(fn (Builder $query) => $query
+                    ->selectRaw('1')
+                    ->from('enrollments')
+                    ->whereColumn('enrollments.course_offering_id', 'course_offerings.id')
+                    ->where('enrollments.student_id', $user->student->id)
+                    ->where('enrollments.status', 'active'))
+                ->exists();
         }
 
-        if (! $user->hasRole('mahasiswa') || ! $user->student) {
-            return false;
-        }
-
-        return $this->materialQuery($media)
-            ->where('learning_materials.status', 'published')
-            ->where('course_sections.is_published', true)
-            ->whereIn('course_offerings.status', ['active', 'completed'])
-            ->whereExists(fn (Builder $query) => $query
-                ->selectRaw('1')
-                ->from('enrollments')
-                ->whereColumn('enrollments.course_offering_id', 'course_offerings.id')
-                ->where('enrollments.student_id', $user->student->id)
-                ->where('enrollments.status', 'active'))
-            ->exists();
+        return $this->canManageAttachedMaterial($user, $media);
     }
 
     private function canManageAttachedMaterial(User $user, MediaFile $media): bool

@@ -20,10 +20,10 @@ class CourseOfferingPolicy
 
         return $user->hasRole('mahasiswa')
             && $user->student !== null
-            && in_array($offering->status, ['active', 'completed'], true)
+            && $offering->status === 'active'
             && $offering->enrollments()
                 ->where('student_id', $user->student->id)
-                ->whereIn('status', ['active', 'completed'])
+                ->where('status', 'active')
                 ->exists();
     }
 

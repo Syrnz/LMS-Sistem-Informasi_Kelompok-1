@@ -30,13 +30,17 @@ class LearningMaterialService
     {
         $query = LearningMaterial::query()
             ->whereHas('section', fn ($sections) => $sections->where('course_offering_id', $offering->id))
-            ->with(['section', 'creator', 'attachments.mediaFile'])
-            ->orderBy('created_at')
-            ->orderBy('id');
+            ->with(['section', 'creator', 'attachments.mediaFile']);
 
         if (! $viewer->can('viewDraftContent', $offering)) {
             $query->where('status', 'published')
-                ->whereHas('section', fn ($sections) => $sections->where('is_published', true));
+                ->whereHas('section', fn ($sections) => $sections->where('is_published', true))
+                ->orderByRaw('COALESCE(learning_materials.published_at, learning_materials.created_at)')
+                ->orderBy('learning_materials.created_at')
+                ->orderBy('learning_materials.id');
+        } else {
+            $query->orderBy('created_at')
+                ->orderBy('id');
         }
 
         return $query->get();

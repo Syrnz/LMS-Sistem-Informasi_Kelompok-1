@@ -3,6 +3,7 @@
 namespace App\Services\Academic;
 
 use App\Models\CourseOffering;
+use App\Models\LearningMaterial;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -17,6 +18,19 @@ class MyClassService
         $query = CourseOffering::query()
             ->with(['course.studyProgram', 'semester.academicYear'])
             ->withCount('enrollments')
+            ->withCount([
+                'sections as published_sections_count' => fn (Builder $sections) => $sections
+                    ->where('is_published', true),
+            ])
+            ->addSelect([
+                'published_materials_count' => LearningMaterial::query()
+                    ->selectRaw('count(learning_materials.id)')
+                    ->join('course_sections', 'course_sections.id', '=', 'learning_materials.course_section_id')
+                    ->whereColumn('course_sections.course_offering_id', 'course_offerings.id')
+                    ->whereNull('course_sections.deleted_at')
+                    ->where('course_sections.is_published', true)
+                    ->where('learning_materials.status', 'published'),
+            ])
             ->where(function (Builder $query) use ($lecturerId, $studentId) {
                 if ($lecturerId) {
                     $query->whereHas('offeringLecturers', fn (Builder $assignments) => $assignments->where('lecturer_id', $lecturerId));
