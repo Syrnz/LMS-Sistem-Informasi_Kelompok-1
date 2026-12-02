@@ -12,6 +12,8 @@ class MaterialAttachment extends Model
 {
     use HasUuids;
 
+    public const UPDATED_AT = null;
+
     public $timestamps = false;
 
     public function mediaFile(): BelongsTo
@@ -19,7 +21,7 @@ class MaterialAttachment extends Model
         return $this->belongsTo(MediaFile::class);
     }
 
-    public function learningMaterial(): BelongsTo
+    public function material(): BelongsTo
     {
         return $this->belongsTo(LearningMaterial::class);
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\CourseOffering;
 use App\Services\Academic\MyClassService;
+use App\Services\Learning\CourseSectionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -29,16 +30,24 @@ class MyClassController extends Controller
         ]);
     }
 
-    public function show(Request $request, CourseOffering $course_offering): View
-    {
+    public function show(
+        Request $request,
+        CourseOffering $course_offering,
+        CourseSectionService $sections,
+    ): View {
         Gate::authorize('viewMyClass', $course_offering);
+        $user = $request->user();
+        $assignment = $user->lecturer
+            ? $course_offering->offeringLecturers()->where('lecturer_id', $user->lecturer->id)->first()
+            : null;
 
         return view('my-classes.show', [
             'title' => 'Detail Kelas',
-            'item' => $this->classes->detail($course_offering, $request->user()),
-            'isLecturer' => $request->user()->hasRole('dosen')
-                && $request->user()->lecturer !== null
-                && $course_offering->offeringLecturers()->where('lecturer_id', $request->user()->lecturer->id)->exists(),
+            'item' => $this->classes->detail($course_offering, $user),
+            'isLecturer' => $user->hasRole('dosen') && $assignment !== null,
+            'sections' => $sections->list($course_offering, $user),
+            'isContentManager' => $user->can('manageContent', $course_offering),
+            'isAssistant' => $assignment?->teaching_role === 'assistant',
         ]);
     }
 }

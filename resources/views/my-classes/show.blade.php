@@ -61,6 +61,245 @@
             </div>
         </section>
 
+        @if (in_array($item->status, ['completed', 'cancelled'], true))
+            <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
+                Kelas {{ $item->status === 'completed' ? 'telah selesai' : 'dibatalkan' }}. Materi dan bagian kelas hanya dapat dilihat.
+            </div>
+        @endif
+        @if ($isAssistant)
+            <div class="rounded-xl border border-blue-300 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-700 dark:bg-blue-900/20 dark:text-blue-200">
+                Anda terdaftar sebagai asisten. Anda dapat melihat materi kelas, tetapi tidak dapat mengelola bagian maupun materi.
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
+                <ul class="list-inside list-disc space-y-1">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if ($isContentManager)
+            <section class="{{ $card }}">
+                <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Tambah Bagian Kelas</h2>
+                <form method="POST" action="{{ route('my-classes.sections.store', $item) }}" class="mt-4 grid gap-4 md:grid-cols-2">
+                    @csrf
+                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">
+                        Judul bagian
+                        <input name="title" required maxlength="150" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                    </label>
+                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">
+                        Posisi
+                        <input name="position" type="number" min="1" placeholder="Otomatis" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                    </label>
+                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">
+                        Deskripsi
+                        <textarea name="description" rows="2" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"></textarea>
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">
+                        <input type="checkbox" name="is_published" value="1" class="rounded border-gray-300">
+                        Terbitkan bagian agar terlihat oleh mahasiswa
+                    </label>
+                    <button class="w-fit rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white">Tambah bagian</button>
+                </form>
+            </section>
+        @endif
+
+        <section class="{{ $card }}">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Bagian & Materi Pembelajaran</h2>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Materi privat hanya dapat diunduh melalui tautan yang memeriksa hak akses.</p>
+                </div>
+            </div>
+
+            @if ($isContentManager && $sections->count() > 1)
+                <form method="POST" action="{{ route('my-classes.sections.reorder', $item) }}" class="mt-4 rounded-xl bg-gray-50 p-4 dark:bg-white/5">
+                    @csrf
+                    <p class="text-sm font-medium text-gray-800 dark:text-white/90">Urutkan bagian</p>
+                    <div class="mt-3 grid gap-3 md:grid-cols-2">
+                        @foreach ($sections as $section)
+                            <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">
+                                Posisi {{ $loop->iteration }}
+                                <select name="ordered_ids[]" required class="rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900">
+                                    @foreach ($sections as $option)
+                                        <option value="{{ $option->id }}" @selected($section->id === $option->id)>{{ $option->title }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endforeach
+                    </div>
+                    <button class="mt-3 rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700">Simpan urutan</button>
+                </form>
+            @endif
+
+            <div class="mt-5 grid gap-5">
+                @forelse ($sections as $section)
+                    <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="font-semibold text-gray-800 dark:text-white/90">{{ $section->title }}</h3>
+                                    <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-white/10 dark:text-gray-300">{{ $section->is_published ? 'Terbit' : 'Draf' }}</span>
+                                </div>
+                                @if ($section->description)
+                                    <p class="mt-1 whitespace-pre-line text-sm text-gray-600 dark:text-gray-400">{{ $section->description }}</p>
+                                @endif
+                            </div>
+                            @if ($isContentManager)
+                                <div class="flex flex-wrap gap-2">
+                                    <form method="POST" action="{{ route('my-classes.sections.update', [$item, $section]) }}" class="flex flex-wrap items-center gap-2">
+                                        @csrf
+                                        @method('PUT')
+                                        <input name="title" value="{{ $section->title }}" required maxlength="150" aria-label="Judul bagian" class="w-40 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900">
+                                        <input name="description" value="{{ $section->description }}" aria-label="Deskripsi bagian" class="w-40 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900">
+                                        <input type="hidden" name="is_published" value="0">
+                                        <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
+                                            <input type="checkbox" name="is_published" value="1" @checked($section->is_published)>
+                                            Terbit
+                                        </label>
+                                        <button class="rounded-lg border border-gray-300 px-3 py-2 text-xs dark:border-gray-700">Simpan</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('my-classes.sections.destroy', [$item, $section]) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="rounded-lg border border-red-300 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:text-red-300">Hapus bagian</button>
+                                    </form>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="mt-4 grid gap-3">
+                            @forelse ($section->materials as $material)
+                                <div class="rounded-lg bg-gray-50 p-4 dark:bg-white/5">
+                                    <div class="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h4 class="font-medium text-gray-800 dark:text-white/90">{{ $material->title }}</h4>
+                                                <span class="rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700 dark:bg-white/10 dark:text-gray-300">{{ ucfirst($material->material_type) }} · {{ ucfirst($material->status) }}</span>
+                                            </div>
+                                            @if ($material->content)
+                                                <p class="mt-2 whitespace-pre-line break-words text-sm text-gray-600 dark:text-gray-400">{{ $material->content }}</p>
+                                            @endif
+                                            @if ($material->attachments->isNotEmpty())
+                                                <ul class="mt-3 grid gap-2">
+                                                    @foreach ($material->attachments as $attachment)
+                                                        @if ($attachment->mediaFile)
+                                                            <li class="flex flex-wrap items-center gap-2 text-sm">
+                                                                <a href="{{ route('media.download', $attachment->mediaFile) }}" class="text-brand-500 hover:underline">{{ $attachment->mediaFile->original_name }}</a>
+                                                                @if ($isContentManager)
+                                                                    <form method="POST" action="{{ route('my-classes.materials.attachments.destroy', [$item, $material, $attachment->mediaFile]) }}">
+                                                                        @csrf
+                                                                        @method('DELETE')
+                                                                        <button class="text-xs text-red-600 hover:underline">Hapus lampiran</button>
+                                                                    </form>
+                                                                @endif
+                                                            </li>
+                                                        @endif
+                                                    @endforeach
+                                                </ul>
+                                            @endif
+                                        </div>
+
+                                        @if ($isContentManager)
+                                            <div class="flex flex-wrap gap-2">
+                                                @if ($material->status === 'draft')
+                                                    <form method="POST" action="{{ route('my-classes.materials.publish', [$item, $material]) }}">@csrf<button class="rounded-lg bg-brand-500 px-3 py-2 text-xs text-white">Terbitkan</button></form>
+                                                @elseif ($material->status === 'published')
+                                                    <form method="POST" action="{{ route('my-classes.materials.unpublish', [$item, $material]) }}">@csrf<button class="rounded-lg border border-gray-300 px-3 py-2 text-xs dark:border-gray-700">Tarik</button></form>
+                                                @endif
+                                                @if ($material->status !== 'archived')
+                                                    <form method="POST" action="{{ route('my-classes.materials.archive', [$item, $material]) }}">@csrf<button class="rounded-lg border border-amber-300 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:text-amber-300">Arsipkan</button></form>
+                                                @endif
+                                                <form method="POST" action="{{ route('my-classes.materials.destroy', [$item, $material]) }}">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button class="rounded-lg border border-red-300 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:text-red-300">Hapus</button>
+                                                </form>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    @if ($isContentManager)
+                                        <details class="mt-4">
+                                            <summary class="cursor-pointer text-sm font-medium text-brand-500">Edit materi / tambah lampiran</summary>
+                                            <form method="POST" enctype="multipart/form-data" action="{{ route('my-classes.materials.update', [$item, $material]) }}" class="mt-3 grid gap-3 md:grid-cols-2">
+                                                @csrf
+                                                @method('PUT')
+                                                <input type="hidden" name="course_section_id" value="{{ $section->id }}">
+                                                <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Judul
+                                                    <input name="title" value="{{ $material->title }}" required maxlength="200" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                                                </label>
+                                                <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Tipe
+                                                    <select name="material_type" required class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                                                        @foreach (['text', 'file', 'video_link', 'external_link'] as $type)
+                                                            <option value="{{ $type }}" @selected($material->material_type === $type)>{{ ucfirst(str_replace('_', ' ', $type)) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </label>
+                                                <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">Konten / URL
+                                                    <textarea name="content" rows="3" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">{{ $material->content }}</textarea>
+                                                </label>
+                                                @if ($material->material_type === 'file')
+                                                    <fieldset class="grid gap-2 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">
+                                                        <legend>Lampiran yang dipertahankan (maksimal 5)</legend>
+                                                        @foreach ($material->attachments as $attachment)
+                                                            @if ($attachment->mediaFile)
+                                                                <label class="flex items-center gap-2">
+                                                                    <input type="checkbox" name="keep_attachment_ids[]" value="{{ $attachment->media_file_id }}" checked>
+                                                                    {{ $attachment->mediaFile->original_name }}
+                                                                </label>
+                                                            @endif
+                                                        @endforeach
+                                                        <input type="file" name="attachments[]" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.jpg,.jpeg,.png,.webp" class="text-sm">
+                                                    </fieldset>
+                                                @else
+                                                    <input type="file" name="attachments[]" multiple class="text-sm md:col-span-2">
+                                                @endif
+                                                <button class="w-fit rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white">Simpan materi</button>
+                                            </form>
+                                        </details>
+                                    @endif
+                                </div>
+                            @empty
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Belum ada materi pada bagian ini.</p>
+                            @endforelse
+                        </div>
+
+                        @if ($isContentManager)
+                            <details class="mt-4 rounded-lg border border-dashed border-gray-300 p-4 dark:border-gray-700">
+                                <summary class="cursor-pointer text-sm font-medium text-brand-500">Tambah materi ke bagian ini</summary>
+                                <form method="POST" enctype="multipart/form-data" action="{{ route('my-classes.materials.store', $item) }}" class="mt-3 grid gap-3 md:grid-cols-2">
+                                    @csrf
+                                    <input type="hidden" name="course_section_id" value="{{ $section->id }}">
+                                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Judul
+                                        <input name="title" required maxlength="200" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                                    </label>
+                                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Tipe materi
+                                        <select name="material_type" required class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                                            <option value="text">Teks</option><option value="file">Berkas</option><option value="video_link">Tautan video</option><option value="external_link">Tautan eksternal</option>
+                                        </select>
+                                    </label>
+                                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">Konten / URL
+                                        <textarea name="content" rows="3" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"></textarea>
+                                    </label>
+                                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">Lampiran (wajib untuk tipe berkas, maksimal 5)
+                                        <input type="file" name="attachments[]" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.jpg,.jpeg,.png,.webp">
+                                    </label>
+                                    <button class="w-fit rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white">Buat draf materi</button>
+                                </form>
+                            </details>
+                        @endif
+                    </article>
+                @empty
+                    <p class="py-4 text-sm text-gray-500 dark:text-gray-400">Belum ada bagian atau materi pembelajaran.</p>
+                @endforelse
+            </div>
+        </section>
+
         @if ($isLecturer)
             <section class="{{ $card }}">
                 <div class="flex items-center justify-between gap-3">
