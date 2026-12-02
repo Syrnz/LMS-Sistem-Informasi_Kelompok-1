@@ -5,7 +5,9 @@ use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportContro
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
+use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\LandingController;
+use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyClassController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -41,6 +43,22 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
         Route::get('/', [MyClassController::class, 'index'])->name('index');
         Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
+
+        Route::prefix('{course_offering}')->group(function () {
+            Route::post('/bagian', [CourseSectionController::class, 'store'])->name('sections.store');
+            Route::put('/bagian/{section}', [CourseSectionController::class, 'update'])->name('sections.update');
+            Route::delete('/bagian/{section}', [CourseSectionController::class, 'destroy'])->name('sections.destroy');
+            Route::post('/bagian/urutkan', [CourseSectionController::class, 'reorder'])->name('sections.reorder');
+
+            Route::post('/materi', [LearningMaterialController::class, 'store'])->middleware('throttle:uploads')->name('materials.store');
+            Route::put('/materi/{material}', [LearningMaterialController::class, 'update'])->middleware('throttle:uploads')->name('materials.update');
+            Route::delete('/materi/{material}', [LearningMaterialController::class, 'destroy'])->name('materials.destroy');
+            Route::post('/materi/{material}/terbitkan', [LearningMaterialController::class, 'publish'])->name('materials.publish');
+            Route::post('/materi/{material}/tarik', [LearningMaterialController::class, 'unpublish'])->name('materials.unpublish');
+            Route::post('/materi/{material}/arsipkan', [LearningMaterialController::class, 'archive'])->name('materials.archive');
+            Route::delete('/materi/{material}/lampiran/{media_file}', [LearningMaterialController::class, 'destroyAttachment'])
+                ->name('materials.attachments.destroy');
+        });
     });
 
     // Administrasi pengguna

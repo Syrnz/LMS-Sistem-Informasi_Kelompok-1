@@ -42,4 +42,9 @@ class CourseOffering extends Model
     {
         return $this->hasMany(OfferingSchedule::class);
     }
+
+    public function sections(): HasMany
+    {
+        return $this->hasMany(CourseSection::class)->orderBy('position')->orderBy('id');
+    }
 }

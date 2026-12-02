@@ -133,7 +133,7 @@ function semesterFixture(AcademicYear $year, array $override = []): Semester
     return Semester::create($override + [
         'academic_year_id' => $year->id,
         'code' => 'ganjil',
-        'name' => 'Ganjil ' . $year->name,
+        'name' => 'Ganjil '.$year->name,
         'start_date' => '2025-08-01',
         'end_date' => '2026-01-31',
         'is_active' => false,

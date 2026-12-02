@@ -4,9 +4,13 @@ namespace App\Policies;
 
 use App\Models\CourseOffering;
 use App\Models\User;
+use App\Services\Academic\AcademicScopeService;
+use Illuminate\Auth\Access\AuthorizationException;
 
 class CourseOfferingPolicy
 {
+    public function __construct(private readonly AcademicScopeService $scope) {}
+
     public function viewMyClass(User $user, CourseOffering $offering): bool
     {
         if ($user->hasRole('dosen') && $user->lecturer
@@ -20,6 +24,76 @@ class CourseOfferingPolicy
             && $offering->enrollments()
                 ->where('student_id', $user->student->id)
                 ->whereIn('status', ['active', 'completed'])
+                ->exists();
+    }
+
+    public function manageContent(User $user, CourseOffering $offering): bool
+    {
+        if (in_array($offering->status, ['completed', 'cancelled'], true)) {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        return $user->hasRole('dosen')
+            && $user->lecturer !== null
+            && $offering->offeringLecturers()
+                ->where('lecturer_id', $user->lecturer->id)
+                ->whereIn('teaching_role', ['coordinator', 'lecturer'])
+                ->exists();
+    }
+
+    public function viewContent(User $user, CourseOffering $offering): bool
+    {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        if ($user->hasRole('dosen') && $user->lecturer
+            && $offering->offeringLecturers()->where('lecturer_id', $user->lecturer->id)->exists()) {
+            return true;
+        }
+
+        return $this->viewMyClass($user, $offering);
+    }
+
+    public function viewDraftContent(User $user, CourseOffering $offering): bool
+    {
+        if ($user->can('manageContent', $offering) || $user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            return $user->can('viewContent', $offering);
+        }
+
+        return $user->hasRole('dosen')
+            && $user->lecturer !== null
+            && $offering->offeringLecturers()
+                ->where('lecturer_id', $user->lecturer->id)
+                ->whereIn('teaching_role', ['coordinator', 'lecturer'])
                 ->exists();
     }
 }
