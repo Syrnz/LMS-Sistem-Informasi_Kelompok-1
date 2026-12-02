@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\Semester;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Services\Academic\EnrollmentService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,18 @@ function enrollmentOfferingFixture(int $capacity = 10, string $status = 'active'
         'delivery_mode' => 'offline',
         'status' => $status,
     ]);
+}
+
+function siblingEnrollmentOffering(CourseOffering $offering, string $classCode, array $overrides = []): CourseOffering
+{
+    return CourseOffering::create(array_replace([
+        'course_id' => $offering->course_id,
+        'semester_id' => $offering->semester_id,
+        'class_code' => $classCode,
+        'capacity' => 10,
+        'delivery_mode' => 'offline',
+        'status' => 'active',
+    ], $overrides));
 }
 
 function enrollmentPayload(string ...$studentIds): array
@@ -278,4 +291,196 @@ it('membatasi pengelolaan enrollment admin prodi ke prodi kelasnya', function ()
         ->assertForbidden();
 
     expect(Enrollment::count())->toBe(0);
+});
+
+it('menolak enrollment aktif pada kelas lain untuk mata kuliah dan semester yang sama', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $student = makeStudentUser('221411100261')->student;
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+
+    $response = asAcademic($admin)->postJson(
+        "/api/v1/course-offerings/{$offering->id}/enrollments",
+        enrollmentPayload($student->id),
+    );
+
+    $response->assertUnprocessable()->assertJsonValidationErrors('student_ids');
+    $message = $response->json('errors.student_ids.0');
+    $this->assertStringContainsString($student->full_name, $message);
+    $this->assertStringContainsString($student->nim, $message);
+    $this->assertStringContainsString($sibling->class_code, $message);
+    $this->assertDatabaseMissing('enrollments', [
+        'course_offering_id' => $offering->id,
+        'student_id' => $student->id,
+    ]);
+});
+
+it('mengizinkan enrollment jika enrollment aktif pada kelas lain sudah dropped', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $student = makeStudentUser('221411100262')->student;
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $student->id,
+        'status' => 'dropped',
+    ]);
+
+    asAcademic($admin)->postJson(
+        "/api/v1/course-offerings/{$offering->id}/enrollments",
+        enrollmentPayload($student->id),
+    )->assertCreated();
+
+    $this->assertDatabaseHas('enrollments', [
+        'course_offering_id' => $offering->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+});
+
+it('mengizinkan enrollment aktif pada mata kuliah yang sama di semester lain', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $otherSemester = semesterFixture(academicYearFixture(['name' => '2026/2027 Enrollment Different Semester']));
+    $sibling = siblingEnrollmentOffering($offering, 'B', ['semester_id' => $otherSemester->id]);
+    $student = makeStudentUser('221411100263')->student;
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+
+    asAcademic($admin)->postJson(
+        "/api/v1/course-offerings/{$offering->id}/enrollments",
+        enrollmentPayload($student->id),
+    )->assertCreated();
+
+    $this->assertDatabaseHas('enrollments', [
+        'course_offering_id' => $offering->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+});
+
+it('mengabaikan enrollment aktif pada kelas yang dibatalkan', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $cancelledSibling = siblingEnrollmentOffering($offering, 'B', ['status' => 'cancelled']);
+    $student = makeStudentUser('221411100264')->student;
+    Enrollment::create([
+        'course_offering_id' => $cancelledSibling->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+
+    asAcademic($admin)->postJson(
+        "/api/v1/course-offerings/{$offering->id}/enrollments",
+        enrollmentPayload($student->id),
+    )->assertCreated();
+
+    $this->assertDatabaseHas('enrollments', [
+        'course_offering_id' => $offering->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+});
+
+it('mengizinkan enrollment aktif pada mata kuliah berbeda di semester yang sama', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $otherCourseOffering = enrollmentOfferingFixture(semester: $offering->semester);
+    $student = makeStudentUser('221411100265')->student;
+    Enrollment::create([
+        'course_offering_id' => $otherCourseOffering->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+
+    asAcademic($admin)->postJson(
+        "/api/v1/course-offerings/{$offering->id}/enrollments",
+        enrollmentPayload($student->id),
+    )->assertCreated();
+
+    $this->assertDatabaseHas('enrollments', [
+        'course_offering_id' => $offering->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+});
+
+it('menolak seluruh batch jika satu mahasiswa memiliki enrollment aktif yang bentrok', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $conflictingStudent = makeStudentUser('221411100266')->student;
+    $otherStudent = makeStudentUser('221411100267')->student;
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $conflictingStudent->id,
+        'status' => 'active',
+    ]);
+
+    asAcademic($admin)->postJson(
+        "/api/v1/course-offerings/{$offering->id}/enrollments",
+        enrollmentPayload($conflictingStudent->id, $otherStudent->id),
+    )->assertUnprocessable()->assertJsonValidationErrors('student_ids');
+
+    $this->assertDatabaseMissing('enrollments', [
+        'course_offering_id' => $offering->id,
+        'student_id' => $conflictingStudent->id,
+    ]);
+    $this->assertDatabaseMissing('enrollments', [
+        'course_offering_id' => $offering->id,
+        'student_id' => $otherStudent->id,
+    ]);
+});
+
+it('menolak reaktivasi jika mahasiswa memiliki enrollment aktif pada kelas lain yang bentrok', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $student = makeStudentUser('221411100268')->student;
+    $enrollment = Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $student->id,
+        'status' => 'dropped',
+    ]);
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+
+    $response = asAcademic($admin)->putJson(
+        "/api/v1/course-offerings/{$offering->id}/enrollments/{$enrollment->id}",
+        ['status' => 'active'],
+    );
+
+    $response->assertUnprocessable()->assertJsonValidationErrors('status');
+    $message = $response->json('errors.status.0');
+    $this->assertStringContainsString($student->full_name, $message);
+    $this->assertStringContainsString($student->nim, $message);
+    $this->assertStringContainsString($sibling->class_code, $message);
+    expect($enrollment->fresh()->status)->toBe('dropped');
+});
+
+it('menyembunyikan mahasiswa yang memiliki enrollment aktif pada kelas paralel dari daftar tersedia', function () {
+    $admin = makeSuperAdmin();
+    $offering = enrollmentOfferingFixture();
+    $sibling = siblingEnrollmentOffering($offering, 'B');
+    $student = makeStudentUser('221411100269')->student;
+    Enrollment::create([
+        'course_offering_id' => $sibling->id,
+        'student_id' => $student->id,
+        'status' => 'active',
+    ]);
+
+    $availableStudents = app(EnrollmentService::class)->availableStudents($offering, $admin);
+
+    expect($availableStudents->contains('id', $student->id))->toBeFalse();
 });

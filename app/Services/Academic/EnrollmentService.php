@@ -48,6 +48,7 @@ class EnrollmentService
         return Student::query()
             ->where('status', 'active')
             ->whereDoesntHave('enrollments', fn (Builder $query) => $query->where('course_offering_id', $offering->id))
+            ->whereDoesntHave('enrollments', fn (Builder $query) => $this->siblingEnrollments($offering, $query))
             ->orderBy('full_name')
             ->get(['id', 'nim', 'full_name']);
     }
@@ -87,6 +88,8 @@ class EnrollmentService
                 throw ValidationException::withMessages(['student_ids' => 'Satu atau beberapa mahasiswa sudah memiliki enrollment pada kelas ini.']);
             }
 
+            $this->assertNoSameCourseEnrollment($offering, $studentIds, 'student_ids');
+
             $activeCount = $offering->enrollments()->where('status', 'active')->lockForUpdate()->get(['id'])->count();
 
             if ($activeCount + count($studentIds) > $offering->capacity) {
@@ -115,6 +118,10 @@ class EnrollmentService
 
             if (! in_array($status, ['active', 'dropped', 'completed'], true)) {
                 throw ValidationException::withMessages(['status' => 'Status enrollment tidak valid.']);
+            }
+
+            if ($enrollment->status !== 'active' && $status === 'active') {
+                $this->assertNoSameCourseEnrollment($offering, [$enrollment->student_id], 'status');
             }
 
             if ($enrollment->status === 'dropped' && $status === 'active') {
@@ -150,6 +157,39 @@ class EnrollmentService
             $enrollment->delete();
             $this->audit->log('enrollment.deleted', 'academic', $enrollment, $old, null, $actor->id);
         });
+    }
+
+    private function siblingEnrollments(CourseOffering $offering, Builder $query): Builder
+    {
+        return $query
+            ->where('enrollments.status', 'active')
+            ->whereHas('courseOffering', fn (Builder $sibling) => $sibling
+                ->where('course_id', $offering->course_id)
+                ->where('semester_id', $offering->semester_id)
+                ->where('id', '!=', $offering->id)
+                ->where('status', '!=', 'cancelled'));
+    }
+
+    /**
+     * @param  array<int, string>  $studentIds
+     */
+    private function assertNoSameCourseEnrollment(CourseOffering $offering, array $studentIds, string $errorKey): void
+    {
+        $conflictingEnrollment = $this->siblingEnrollments($offering, Enrollment::query())
+            ->whereIn('student_id', $studentIds)
+            ->with(['student', 'courseOffering'])
+            ->first();
+
+        if ($conflictingEnrollment === null) {
+            return;
+        }
+
+        $student = $conflictingEnrollment->student;
+        $conflictingOffering = $conflictingEnrollment->courseOffering;
+
+        throw ValidationException::withMessages([
+            $errorKey => "Mahasiswa {$student->full_name} (NIM {$student->nim}) sudah memiliki enrollment aktif pada kelas {$conflictingOffering->class_code} untuk mata kuliah dan semester ini.",
+        ]);
     }
 
     private function hasActivity(CourseOffering $offering, Enrollment $enrollment): bool
