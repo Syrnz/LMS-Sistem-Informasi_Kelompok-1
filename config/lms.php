@@ -27,4 +27,78 @@ return [
         'max_kb' => (int) env('LMS_IMPORT_MAX_KB', 512),
     ],
 
+    'purposes' => [
+        'material' => [
+            'bucket' => env('SUPABASE_BUCKET_MATERIALS', 'lms-materials'),
+            'max_size_kb' => 25600,
+            'max_attachments' => 5,
+            'allowed_mimes' => [
+                'application/pdf',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-powerpoint',
+                'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/zip',
+                'application/x-zip-compressed',
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+            ],
+        ],
+        'submission' => [
+            'bucket' => env('SUPABASE_BUCKET_SUBMISSIONS', 'lms-submissions'),
+            'max_size_kb' => 25600,
+            'allowed_mimes' => [
+                'application/pdf',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-powerpoint',
+                'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/zip',
+                'application/x-zip-compressed',
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+                'application/sql',
+                'application/json',
+                'text/plain',
+                'text/x-sql',
+            ],
+        ],
+        'announcement' => [
+            'bucket' => env('SUPABASE_BUCKET_ANNOUNCEMENTS', 'lms-announcements'),
+            'max_size_kb' => 10240,
+            'allowed_mimes' => [
+                'application/pdf',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+            ],
+        ],
+        'event_poster' => [
+            'bucket' => env('SUPABASE_BUCKET_EVENT_POSTERS', 'lms-event-posters'),
+            'max_size_kb' => 5120,
+            'allowed_mimes' => [
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+            ],
+        ],
+        'quiz_asset' => [
+            'bucket' => env('SUPABASE_BUCKET_QUIZ_ASSETS', 'lms-quiz-assets'),
+            'max_size_kb' => 5120,
+            'allowed_mimes' => [
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+            ],
+        ],
+    ],
+
+    'signed_url_ttl_minutes' => 5,
 ];

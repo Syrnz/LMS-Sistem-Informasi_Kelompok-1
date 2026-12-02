@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
 use App\Http\Controllers\Web\LandingController;
+use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyClassController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
@@ -28,6 +29,8 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
+    Route::get('/media/{media_file}', [MediaController::class, 'download'])->name('media.download');
+
     Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
 
     Route::get('/password/change', [ChangePasswordController::class, 'edit'])->name('password.change');
