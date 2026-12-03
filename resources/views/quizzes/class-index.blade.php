@@ -88,6 +88,8 @@
                                         <button class="rounded-lg border border-red-300 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:text-red-300">Hapus</button>
                                     </form>
                                 </div>
+                            @else
+                                <a href="{{ route('my-classes.quizzes.show', [$item, $quiz]) }}" class="rounded-lg border border-brand-300 px-3 py-2 text-xs font-medium text-brand-700 dark:border-brand-800 dark:text-brand-300">Lihat kuis</a>
                             @endif
                         </div>
                     </article>
