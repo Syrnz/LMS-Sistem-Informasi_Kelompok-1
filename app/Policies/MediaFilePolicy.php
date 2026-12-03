@@ -18,13 +18,16 @@ class MediaFilePolicy
         if ($user->hasRole('mahasiswa')) {
             return $this->canAccessAttachedMaterial($user, $media)
                 || $this->canAccessAttachedAssignment($user, $media)
+                || $this->canAccessAttachedSubmission($user, $media)
                 || ($media->uploaded_by === $user->id && ! $media->materialAttachments()->exists()
-                    && ! $media->assignmentAttachments()->exists());
+                    && ! $media->assignmentAttachments()->exists()
+                    && ! $media->submissionAttachments()->exists());
         }
 
         return $this->isOwnerOrSuperAdmin($user, $media)
             || $this->canAccessAttachedMaterial($user, $media)
-            || $this->canAccessAttachedAssignment($user, $media);
+            || $this->canAccessAttachedAssignment($user, $media)
+            || $this->canAccessAttachedSubmission($user, $media);
     }
 
     public function delete(User $user, MediaFile $media): bool
@@ -159,6 +162,52 @@ class MediaFilePolicy
             ->join('course_offerings', 'course_offerings.id', '=', 'course_sections.course_offering_id')
             ->join('courses', 'courses.id', '=', 'course_offerings.course_id')
             ->where('assignment_attachments.media_file_id', $media->id)
+            ->whereNull('course_sections.deleted_at');
+    }
+
+    private function canAccessAttachedSubmission(User $user, MediaFile $media): bool
+    {
+        if ($user->hasRole('mahasiswa')) {
+            return $user->student !== null
+                && $this->submissionQuery($media)
+                    ->where('assignment_submissions.student_id', $user->student->id)
+                    ->exists();
+        }
+
+        if ($user->hasRole('dosen') && $user->lecturer) {
+            return $this->submissionQuery($media)
+                ->whereExists(fn (Builder $query) => $query
+                    ->selectRaw('1')
+                    ->from('offering_lecturers')
+                    ->whereColumn('offering_lecturers.course_offering_id', 'course_offerings.id')
+                    ->where('offering_lecturers.lecturer_id', $user->lecturer->id)
+                    ->whereIn('offering_lecturers.teaching_role', ['coordinator', 'lecturer']))
+                ->exists();
+        }
+
+        if (! $user->hasRole('admin_prodi')) {
+            return false;
+        }
+
+        return $this->submissionQuery($media)
+            ->whereExists(fn (Builder $query) => $query
+                ->selectRaw('1')
+                ->from('user_study_programs')
+                ->whereColumn('user_study_programs.study_program_id', 'courses.study_program_id')
+                ->where('user_study_programs.user_id', $user->id))
+            ->exists();
+    }
+
+    private function submissionQuery(MediaFile $media): Builder
+    {
+        return DB::table('submission_attachments')
+            ->join('submission_attempts', 'submission_attempts.id', '=', 'submission_attachments.submission_attempt_id')
+            ->join('assignment_submissions', 'assignment_submissions.id', '=', 'submission_attempts.assignment_submission_id')
+            ->join('assignments', 'assignments.id', '=', 'assignment_submissions.assignment_id')
+            ->join('course_sections', 'course_sections.id', '=', 'assignments.course_section_id')
+            ->join('course_offerings', 'course_offerings.id', '=', 'course_sections.course_offering_id')
+            ->join('courses', 'courses.id', '=', 'course_offerings.course_id')
+            ->where('submission_attachments.media_file_id', $media->id)
             ->whereNull('course_sections.deleted_at');
     }
 }

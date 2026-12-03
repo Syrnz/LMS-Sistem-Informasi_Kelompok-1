@@ -43,7 +43,12 @@
                                 <span class="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{{ $assignment->pending_grading_count }} belum dinilai</span>
                             @endif
                         </div>
-                        <a href="{{ route('my-classes.show', $offering) }}" class="mt-3 inline-flex text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Buka kelas</a>
+                        <div class="mt-3 flex flex-wrap gap-3">
+                            @if ($isStudent)
+                                <a href="{{ route('my-classes.assignments.show', [$offering, $assignment]) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Lihat detail dan kumpulkan</a>
+                            @endif
+                            <a href="{{ route('my-classes.show', $offering) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Buka kelas</a>
+                        </div>
                     </article>
                 @empty
                     <p class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">{{ $isStudent ? 'Tidak ada tugas yang tersedia.' : 'Tidak ada tugas yang perlu dinilai.' }}</p>

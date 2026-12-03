@@ -53,6 +53,11 @@
                 <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Batas akhir mutlak (opsional, WIB)
                     <input name="close_at" type="datetime-local" class="{{ $input }}">
                 </label>
+                <input type="hidden" name="allow_late_submission" value="0">
+                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">
+                    <input type="checkbox" name="allow_late_submission" value="1" checked class="rounded border-gray-300">
+                    Terima pengumpulan setelah tenggat hingga batas akhir mutlak
+                </label>
                 <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">Instruksi
                     <textarea name="description" rows="4" class="{{ $input }}"></textarea>
                 </label>
@@ -92,6 +97,7 @@
                             </ul>
                         @endif
                         <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">Nilai maksimum {{ number_format((float) $assignment->max_score, 2, ',', '.') }} · {{ $assignment->max_attempts }} percobaan</p>
+                        <a href="{{ route('my-classes.assignments.show', [$item, $assignment]) }}" class="mt-3 inline-flex text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Lihat detail dan kumpulkan</a>
                     </article>
                 @else
                     <article class="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
@@ -151,6 +157,11 @@
                                     </label>
                                     <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Batas akhir mutlak (WIB)
                                         <input name="close_at" type="datetime-local" value="{{ $assignment->close_at?->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i') }}" class="{{ $input }}">
+                                    </label>
+                                    <input type="hidden" name="allow_late_submission" value="0">
+                                    <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">
+                                        <input type="checkbox" name="allow_late_submission" value="1" @checked($assignment->allow_late_submission) class="rounded border-gray-300">
+                                        Terima pengumpulan setelah tenggat hingga batas akhir mutlak
                                     </label>
                                     <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">Instruksi
                                         <textarea name="description" rows="3" class="{{ $input }}">{{ $assignment->description }}</textarea>

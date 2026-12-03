@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
 use App\Http\Controllers\Web\AssignmentController;
+use App\Http\Controllers\Web\AssignmentSubmissionController;
 use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
@@ -57,6 +58,10 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
 
         Route::prefix('{course_offering}/tugas')->name('assignments.')->group(function () {
+            Route::get('/{assignment}', [AssignmentSubmissionController::class, 'show'])
+                ->middleware('role:mahasiswa')->name('show');
+            Route::post('/{assignment}/kumpulkan', [AssignmentSubmissionController::class, 'store'])
+                ->middleware(['role:mahasiswa', 'throttle:uploads'])->name('submit');
             Route::post('/', [AssignmentController::class, 'store'])->middleware('role:dosen')->name('store');
             Route::put('/{assignment}', [AssignmentController::class, 'update'])->middleware('role:dosen')->name('update');
             Route::delete('/{assignment}', [AssignmentController::class, 'destroy'])->middleware('role:dosen')->name('destroy');

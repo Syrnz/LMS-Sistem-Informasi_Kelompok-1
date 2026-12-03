@@ -33,6 +33,7 @@ class AssignmentService
         'max_score',
         'due_at',
         'close_at',
+        'allow_late_submission',
         'max_attempts',
         'submission_type',
     ];
@@ -239,7 +240,7 @@ class AssignmentService
 
                 $assignment = $section->assignments()->create($values + [
                     'open_at' => null,
-                    'allow_late_submission' => true,
+                    'allow_late_submission' => $values['allow_late_submission'] ?? true,
                     'status' => 'draft',
                     'created_by' => $actor->id,
                 ]);
