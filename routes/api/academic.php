@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\OfferingLecturerController;
 use App\Http\Controllers\Api\V1\OfferingScheduleController;
 use App\Http\Controllers\Api\V1\SemesterController;
 use App\Http\Controllers\Api\V1\StudyProgramController;
+use App\Http\Controllers\Api\V1\SubmissionController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -40,6 +41,8 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         ->name('course-offerings.attendance-report.export');
 
     Route::middleware('role:mahasiswa')->prefix('my-classes/{course_offering}')->group(function () {
+        Route::get('assignments', [AssignmentController::class, 'myClassIndex'])
+            ->name('my-classes.assignments.index');
         Route::get('attendance', [MyAttendanceController::class, 'show'])
             ->name('my-classes.attendance.show');
         Route::post('sessions/{class_session}/check-in', [MyAttendanceController::class, 'checkIn'])
@@ -88,6 +91,10 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::get('/', [AssignmentController::class, 'index'])->name('index');
         Route::post('/', [AssignmentController::class, 'store'])->name('store');
     });
+    Route::get('assignments/{assignment}/my-submission', [SubmissionController::class, 'show'])
+        ->middleware('role:mahasiswa')->name('assignments.my-submission');
+    Route::post('assignments/{assignment}/submissions', [SubmissionController::class, 'store'])
+        ->middleware(['role:mahasiswa', 'throttle:uploads'])->name('assignments.submissions.store');
     Route::post('assignments/{assignment}/publish', [AssignmentController::class, 'publish'])->name('assignments.publish');
     Route::post('assignments/{assignment}/unpublish', [AssignmentController::class, 'unpublish'])->name('assignments.unpublish');
     Route::apiResource('assignments', AssignmentController::class)->only(['show', 'update', 'destroy']);

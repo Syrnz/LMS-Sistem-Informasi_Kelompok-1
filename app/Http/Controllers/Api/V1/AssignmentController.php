@@ -32,6 +32,27 @@ class AssignmentController extends ApiController
         ]);
     }
 
+    public function myClassIndex(CourseOffering $course_offering, Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $page = $this->assignments->paginateForOffering(
+            $course_offering,
+            $filters,
+            $request->user(),
+            (int) ($filters['per_page'] ?? 20),
+        );
+
+        return $this->data(AssignmentResource::collection($page)->resolve($request), meta: [
+            'current_page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'per_page' => $page->perPage(),
+            'total' => $page->total(),
+        ]);
+    }
+
     public function store(AssignmentRequest $request, CourseOffering $course_offering): JsonResponse
     {
         $assignment = $this->assignments->create($course_offering, $request->validated(), $request->user());

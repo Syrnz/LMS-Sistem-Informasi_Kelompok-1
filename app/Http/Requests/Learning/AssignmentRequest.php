@@ -38,6 +38,7 @@ class AssignmentRequest extends FormRequest
             'submission_type' => [$updating ? 'sometimes' : 'required', 'required', Rule::in(Assignment::SUBMISSION_TYPES)],
             'due_at' => ['sometimes', 'nullable', 'date'],
             'close_at' => ['sometimes', 'nullable', 'date'],
+            'allow_late_submission' => ['sometimes', 'boolean'],
             'max_score' => [$updating ? 'sometimes' : 'required', 'required', 'numeric', 'gt:0', 'max:9999.99', 'decimal:0,2'],
             'max_attempts' => [
                 $updating ? 'sometimes' : 'required',
@@ -76,6 +77,7 @@ class AssignmentRequest extends FormRequest
             'submission_type.in' => 'Bentuk jawaban tidak valid.',
             'due_at.date' => 'Tenggat harus berupa tanggal dan waktu yang valid.',
             'close_at.date' => 'Batas akhir mutlak harus berupa tanggal dan waktu yang valid.',
+            'allow_late_submission.boolean' => 'Pilihan penerimaan keterlambatan tidak valid.',
             'max_score.required' => 'Nilai maksimum wajib diisi.',
             'max_score.numeric' => 'Nilai maksimum harus berupa angka.',
             'max_score.gt' => 'Nilai maksimum harus lebih besar dari 0.',

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['assignment_submission_id', 'attempt_number', 'submission_text', 'submitted_at', 'is_late'])]
+#[Fillable(['assignment_submission_id', 'attempt_number', 'submission_text', 'submitted_at', 'is_late', 'idempotency_key'])]
 class SubmissionAttempt extends Model
 {
     use HasUuids;
