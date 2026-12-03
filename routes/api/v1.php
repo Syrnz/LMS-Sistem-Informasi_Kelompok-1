@@ -1,0 +1,61 @@
+<?php
+
+use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
+use App\Http\Controllers\Api\V1\CourseSectionController;
+use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\LearningMaterialController;
+use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\MyClassController;
+use App\Http\Controllers\Api\V1\StudyProgramLookupController;
+use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\UserImportController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
+use Illuminate\Support\Facades\Route;
+
+// Publik
+Route::get('health', HealthController::class)->name('health');
+Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
+
+// Harus login (Sanctum: cookie session untuk Blade, token bila nanti dibutuhkan)
+Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(function () {
+    Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+    Route::get('me', MeController::class)->name('me');
+    Route::put('me/password', ChangePasswordController::class)->name('me.password');
+
+    Route::middleware('role:dosen|mahasiswa')->prefix('my-classes')->name('my-classes.')->group(function () {
+        Route::get('/', [MyClassController::class, 'index'])->name('index');
+        Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
+    });
+
+    Route::prefix('course-offerings/{course_offering}')->name('course-offerings.')->group(function () {
+        Route::get('sections', [CourseSectionController::class, 'index'])->name('sections.index');
+        Route::post('sections', [CourseSectionController::class, 'store'])->name('sections.store');
+        Route::post('sections/reorder', [CourseSectionController::class, 'reorder'])->name('sections.reorder');
+        Route::put('sections/{section}', [CourseSectionController::class, 'update'])->name('sections.update');
+        Route::delete('sections/{section}', [CourseSectionController::class, 'destroy'])->name('sections.destroy');
+
+        Route::get('materials', [LearningMaterialController::class, 'index'])->name('materials.index');
+        Route::post('materials', [LearningMaterialController::class, 'store'])->middleware('throttle:uploads')->name('materials.store');
+        Route::get('materials/{material}', [LearningMaterialController::class, 'show'])->name('materials.show');
+        Route::put('materials/{material}', [LearningMaterialController::class, 'update'])->middleware('throttle:uploads')->name('materials.update');
+        Route::delete('materials/{material}', [LearningMaterialController::class, 'destroy'])->name('materials.destroy');
+        Route::post('materials/{material}/publish', [LearningMaterialController::class, 'publish'])->name('materials.publish');
+        Route::post('materials/{material}/unpublish', [LearningMaterialController::class, 'unpublish'])->name('materials.unpublish');
+        Route::post('materials/{material}/archive', [LearningMaterialController::class, 'archive'])->name('materials.archive');
+        Route::delete('materials/{material}/attachments/{media_file}', [LearningMaterialController::class, 'destroyAttachment'])
+            ->name('materials.attachments.destroy');
+    });
+
+    // Manajemen pengguna (permission "manage users"; cakupan prodi diatur UserPolicy)
+    Route::middleware('can:manage users')->group(function () {
+        Route::get('study-programs', StudyProgramLookupController::class)->name('study-programs.index');
+
+        Route::post('users/import', UserImportController::class.'@store')->middleware('throttle:uploads')->name('users.import');
+        Route::apiResource('users', UserController::class)->names('users');
+        Route::post('users/{user}/restore', [UserController::class, 'restore'])->withTrashed()->name('users.restore');
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+    });
+});
+
+require __DIR__.'/academic.php';

@@ -1,7 +1,137 @@
 <?php
 
+use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
+use App\Http\Controllers\Web\AttendanceController;
+use App\Http\Controllers\Web\AttendanceReportController;
+use App\Http\Controllers\Web\Auth\ChangePasswordController;
+use App\Http\Controllers\Web\Auth\LoginController;
+use App\Http\Controllers\Web\Auth\PasswordResetController;
+use App\Http\Controllers\Web\ClassSessionController;
+use App\Http\Controllers\Web\CourseSectionController;
+use App\Http\Controllers\Web\LandingController;
+use App\Http\Controllers\Web\LearningMaterialController;
+use App\Http\Controllers\Web\MediaController;
+use App\Http\Controllers\Web\MyAttendanceController;
+use App\Http\Controllers\Web\MyClassController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-Route::get('/', function () {
-    return view('welcome');
+// Publik: landing page prodi (event, seminar, pengumuman)
+Route::get('/', [LandingController::class, 'index'])->name('landing');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
+
+    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'store'])
+        ->middleware('throttle:password-reset')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])
+        ->middleware('throttle:password-reset')->name('password.update');
+});
+
+Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
+    Route::get('/media/{media_file}', [MediaController::class, 'download'])->name('media.download');
+
+    Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
+
+    Route::get('/password/change', [ChangePasswordController::class, 'edit'])->name('password.change');
+    Route::put('/password/change', [ChangePasswordController::class, 'update'])->name('password.change.update');
+
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+
+    Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
+        Route::get('/', [MyClassController::class, 'index'])->name('index');
+        Route::middleware('role:mahasiswa')->get('/{course_offering}/riwayat-presensi', [MyAttendanceController::class, 'show'])
+            ->name('my-attendance.show');
+        Route::middleware('role:dosen')->prefix('{course_offering}')->name('attendance-report.')->group(function () {
+            Route::get('/rekap-presensi', [AttendanceReportController::class, 'show'])->name('show');
+            Route::get('/rekap-presensi.csv', [AttendanceReportController::class, 'download'])->name('download');
+        });
+        Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
+
+        Route::prefix('{course_offering}')->group(function () {
+            Route::post('/sessions/{class_session}/check-in', [MyAttendanceController::class, 'checkIn'])
+                ->middleware(['role:mahasiswa', 'throttle:attendance-checkin'])
+                ->scopeBindings()->name('check-in');
+            Route::get('/pertemuan/{class_session}/presensi', [AttendanceController::class, 'show'])
+                ->scopeBindings()->name('sessions.attendance.show');
+            Route::put('/pertemuan/{class_session}/presensi', [AttendanceController::class, 'update'])
+                ->scopeBindings()->name('sessions.attendance.update');
+            Route::post('/pertemuan/{class_session}/presensi/tandai-semua-hadir', [AttendanceController::class, 'markAllPresent'])
+                ->scopeBindings()->name('sessions.attendance.mark-all-present');
+            Route::post('/pertemuan/{class_session}/presensi/open', [AttendanceController::class, 'open'])
+                ->scopeBindings()->name('sessions.attendance.open');
+            Route::post('/pertemuan/{class_session}/presensi/close', [AttendanceController::class, 'close'])
+                ->scopeBindings()->name('sessions.attendance.close');
+            Route::post('/pertemuan/{class_session}/presensi/ganti-kode', [AttendanceController::class, 'regenerateCode'])
+                ->scopeBindings()->name('sessions.attendance.regenerate-code');
+            Route::put('/pertemuan/{class_session}/presensi/mode', [AttendanceController::class, 'updateMode'])
+                ->scopeBindings()->name('sessions.attendance.mode');
+            Route::get('/pertemuan/{class_session}/presensi/count', [AttendanceController::class, 'checkinCount'])
+                ->scopeBindings()->name('sessions.attendance.count');
+
+            Route::post('/pertemuan', [ClassSessionController::class, 'store'])->name('sessions.store');
+            Route::put('/pertemuan/{class_session}', [ClassSessionController::class, 'update'])->name('sessions.update');
+            Route::delete('/pertemuan/{class_session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');
+            Route::post('/pertemuan/{class_session}/status', [ClassSessionController::class, 'status'])->name('sessions.status');
+            Route::post('/pertemuan/buat-dari-jadwal', [ClassSessionController::class, 'generate'])->name('sessions.generate');
+
+            Route::post('/bagian', [CourseSectionController::class, 'store'])->name('sections.store');
+            Route::put('/bagian/{section}', [CourseSectionController::class, 'update'])->name('sections.update');
+            Route::delete('/bagian/{section}', [CourseSectionController::class, 'destroy'])->name('sections.destroy');
+            Route::post('/bagian/urutkan', [CourseSectionController::class, 'reorder'])->name('sections.reorder');
+
+            Route::post('/materi', [LearningMaterialController::class, 'store'])->middleware('throttle:uploads')->name('materials.store');
+            Route::put('/materi/{material}', [LearningMaterialController::class, 'update'])->middleware('throttle:uploads')->name('materials.update');
+            Route::delete('/materi/{material}', [LearningMaterialController::class, 'destroy'])->name('materials.destroy');
+            Route::post('/materi/{material}/terbitkan', [LearningMaterialController::class, 'publish'])->name('materials.publish');
+            Route::post('/materi/{material}/tarik', [LearningMaterialController::class, 'unpublish'])->name('materials.unpublish');
+            Route::post('/materi/{material}/arsipkan', [LearningMaterialController::class, 'archive'])->name('materials.archive');
+            Route::delete('/materi/{material}/lampiran/{media_file}', [LearningMaterialController::class, 'destroyAttachment'])
+                ->name('materials.attachments.destroy');
+        });
+    });
+
+    // Administrasi pengguna
+    Route::middleware('can:manage users')->prefix('admin/pengguna')->name('admin.users.')->group(function () {
+        Route::get('/', [AdminUserController::class, 'index'])->name('index');
+        Route::get('/tambah', [AdminUserController::class, 'create'])->name('create');
+        Route::post('/', [AdminUserController::class, 'store'])->name('store');
+
+        // Impor CSV (path statis, aman dari bentrok dengan /{user}/...)
+        Route::get('/impor', [AdminUserImportController::class, 'create'])->name('import');
+        Route::post('/impor', [AdminUserImportController::class, 'store'])->middleware('throttle:uploads')->name('import.store');
+        Route::get('/impor/hasil', [AdminUserImportController::class, 'result'])->name('import.result');
+        Route::get('/impor/hasil/sandi', [AdminUserImportController::class, 'credentials'])->name('import.credentials');
+        Route::get('/impor/hasil/gagal', [AdminUserImportController::class, 'failures'])->name('import.failures');
+        Route::get('/impor/template/{type}', [AdminUserImportController::class, 'template'])->name('import.template');
+
+        Route::get('/{user}/ubah', [AdminUserController::class, 'edit'])->name('edit');
+        Route::put('/{user}', [AdminUserController::class, 'update'])->name('update');
+        Route::delete('/{user}', [AdminUserController::class, 'destroy'])->name('destroy');
+        Route::post('/{user}/pulihkan', [AdminUserController::class, 'restore'])->withTrashed()->name('restore');
+        Route::post('/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('reset-password');
+    });
+
+    // Daftar terfilter dengan path sendiri (agar menu sidebar bisa menandai item aktif lewat path).
+    Route::middleware('can:manage users')->name('admin.users.')->group(function () {
+        Route::get('/admin/mahasiswa', [AdminUserController::class, 'index'])->defaults('role', 'mahasiswa')->name('students');
+        Route::get('/admin/dosen', [AdminUserController::class, 'index'])->defaults('role', 'dosen')->name('lecturers');
+    });
+});
+
+require __DIR__.'/admin-academic.php';
+
+// Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
+Route::fallback(function (Request $request) {
+    if ($request->is('api/*')) {
+        throw new NotFoundHttpException;
+    }
+
+    return response()->view('errors.404-page', [], 404);
 });

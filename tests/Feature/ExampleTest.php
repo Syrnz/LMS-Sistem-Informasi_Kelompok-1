@@ -1,7 +1,5 @@
 <?php
 
-it('returns a successful response', function () {
-    $response = $this->get('/');
-
-    $response->assertStatus(200);
+it('menampilkan halaman landing pada root', function () {
+    $this->get('/')->assertOk();
 });
