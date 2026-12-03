@@ -16,6 +16,7 @@
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $item->course->studyProgram->code }} · {{ $item->semester->name }} {{ $item->semester->academicYear?->name }}</p>
                 </div>
                 <div class="flex flex-wrap gap-3">
+                    <a href="{{ route('admin.course-offerings.assignment-report.show', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Rekap tugas</a>
                     @if ($canManageSessions)
                         <a href="{{ route('admin.course-offerings.attendance-report.show', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Rekap presensi</a>
                     @endif

@@ -103,6 +103,8 @@ class CourseOfferingController extends Controller
             'assignmentSections' => $course_offering->sections()->orderBy('position')->get(),
             'assignmentRoutePrefix' => 'admin.course-offerings.assignments',
             'canManageAssignments' => $request->user()->can('manageAssignments', $course_offering),
+            'canViewSubmissions' => $request->user()->can('viewSubmissions', $course_offering),
+            'submissionRoutePrefix' => 'admin.course-offerings.submissions',
         ]);
     }
 

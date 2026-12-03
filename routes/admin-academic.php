@@ -8,9 +8,11 @@ use App\Http\Controllers\Web\Admin\OfferingScheduleController;
 use App\Http\Controllers\Web\Admin\SemesterController;
 use App\Http\Controllers\Web\Admin\StudyProgramController;
 use App\Http\Controllers\Web\AssignmentController;
+use App\Http\Controllers\Web\AssignmentReportController;
 use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\ClassSessionController;
+use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -58,6 +60,12 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::delete('/{course_offering}/tugas/{assignment}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
             Route::post('/{course_offering}/tugas/{assignment}/terbitkan', [AssignmentController::class, 'publish'])->name('assignments.publish');
             Route::post('/{course_offering}/tugas/{assignment}/tarik', [AssignmentController::class, 'unpublish'])->name('assignments.unpublish');
+            Route::get('/{course_offering}/tugas/{assignment}/penilaian', [SubmissionGradingController::class, 'index'])->name('submissions.index');
+            Route::put('/{course_offering}/tugas/{assignment}/penilaian/massal', [SubmissionGradingController::class, 'gradeMany'])->name('submissions.grade-many');
+            Route::get('/{course_offering}/tugas/{assignment}/penilaian/pengumpulan/{assignment_submission}', [SubmissionGradingController::class, 'show'])->name('submissions.show');
+            Route::put('/{course_offering}/tugas/{assignment}/penilaian/pengumpulan/{assignment_submission}', [SubmissionGradingController::class, 'grade'])->name('submissions.grade');
+            Route::get('/{course_offering}/rekap-tugas', [AssignmentReportController::class, 'show'])->name('assignment-report.show');
+            Route::get('/{course_offering}/rekap-tugas.csv', [AssignmentReportController::class, 'download'])->name('assignment-report.download');
             Route::get('/{course_offering}/ubah', [CourseOfferingController::class, 'edit'])->name('edit');
             Route::put('/{course_offering}', [CourseOfferingController::class, 'update'])->name('update');
             Route::delete('/{course_offering}', [CourseOfferingController::class, 'destroy'])->name('destroy');

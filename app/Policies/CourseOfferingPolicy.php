@@ -141,6 +141,53 @@ class CourseOfferingPolicy
                 ->exists();
     }
 
+    public function viewSubmissions(User $user, CourseOffering $offering): bool
+    {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        return $this->isAssignedLecturer($user, $offering);
+    }
+
+    public function manageGrading(User $user, CourseOffering $offering): bool
+    {
+        if (in_array($offering->status, ['draft', 'cancelled'], true)) {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        return $this->isAssignedLecturer($user, $offering, ['coordinator', 'lecturer']);
+    }
+
+    public function viewAssignmentReport(User $user, CourseOffering $offering): bool
+    {
+        return $this->viewSubmissions($user, $offering);
+    }
+
     public function viewAttendanceReport(User $user, CourseOffering $offering): bool
     {
         if ($user->hasRole('super_admin')) {
