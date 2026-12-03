@@ -50,6 +50,7 @@ return [
         'submission' => [
             'bucket' => env('SUPABASE_BUCKET_SUBMISSIONS', 'lms-submissions'),
             'max_size_kb' => 25600,
+            'max_attachments' => 5,
             'allowed_mimes' => [
                 'application/pdf',
                 'application/msword',
@@ -63,10 +64,6 @@ return [
                 'image/jpeg',
                 'image/png',
                 'image/webp',
-                'application/sql',
-                'application/json',
-                'text/plain',
-                'text/x-sql',
             ],
         ],
         'announcement' => [
@@ -112,5 +109,10 @@ return [
         'checkin_decay_seconds' => 60,
         'report_per_page' => 20,
         'report_csv_max_rows' => 5000,
+    ],
+
+    'assignments' => [
+        'max_attempts' => 10,
+        'per_page' => 20,
     ],
 ];

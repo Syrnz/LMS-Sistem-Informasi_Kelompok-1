@@ -72,6 +72,11 @@
             </div>
         </section>
 
+        @php
+            $isStudent = $isStudent || $isStudentPreview;
+        @endphp
+        @include('assignments._class-list')
+
         @include('academic._class-sessions')
 
         <section class="{{ $card }}">

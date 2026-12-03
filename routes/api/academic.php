@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcademicYearController;
+use App\Http\Controllers\Api\V1\AssignmentController;
 use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\ClassSessionController;
 use App\Http\Controllers\Api\V1\CourseController;
@@ -82,6 +83,14 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::put('course-offerings/{course_offering}/enrollments/{enrollment}', [EnrollmentController::class, 'update'])->name('course-offerings.enrollments.update');
         Route::delete('course-offerings/{course_offering}/enrollments/{enrollment}', [EnrollmentController::class, 'destroy'])->name('course-offerings.enrollments.destroy');
     });
+
+    Route::prefix('course-offerings/{course_offering}/assignments')->name('course-offerings.assignments.')->group(function () {
+        Route::get('/', [AssignmentController::class, 'index'])->name('index');
+        Route::post('/', [AssignmentController::class, 'store'])->name('store');
+    });
+    Route::post('assignments/{assignment}/publish', [AssignmentController::class, 'publish'])->name('assignments.publish');
+    Route::post('assignments/{assignment}/unpublish', [AssignmentController::class, 'unpublish'])->name('assignments.unpublish');
+    Route::apiResource('assignments', AssignmentController::class)->only(['show', 'update', 'destroy']);
 
     // GET /study-programs (daftar untuk dropdown) sudah ada di v1.php, jadi tanpa index di sini.
     Route::middleware('can:manage study programs')->group(function () {

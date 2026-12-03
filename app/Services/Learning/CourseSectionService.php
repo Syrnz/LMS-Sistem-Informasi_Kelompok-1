@@ -71,9 +71,9 @@ class CourseSectionService
             $offering = CourseOffering::query()->lockForUpdate()->findOrFail($offering->id);
             $section = $offering->sections()->lockForUpdate()->findOrFail($section->id);
 
-            if ($section->materials()->exists()) {
+            if ($section->materials()->exists() || $section->assignments()->exists()) {
                 throw ValidationException::withMessages([
-                    'section' => 'Bagian masih memiliki materi. Hapus atau pindahkan materi terlebih dahulu.',
+                    'section' => 'Bagian masih memiliki materi atau tugas. Hapus atau pindahkan seluruh konten terlebih dahulu.',
                 ]);
             }
 

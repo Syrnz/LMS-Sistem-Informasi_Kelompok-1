@@ -89,6 +89,58 @@ class CourseOfferingPolicy
         return $this->isAssignedLecturer($user, $offering, ['coordinator', 'lecturer']);
     }
 
+    public function manageAssignments(User $user, CourseOffering $offering): bool
+    {
+        if (in_array($offering->status, ['completed', 'cancelled'], true)) {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        return $this->isAssignedLecturer($user, $offering, ['coordinator', 'lecturer']);
+    }
+
+    public function viewAssignments(User $user, CourseOffering $offering): bool
+    {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        if ($this->isAssignedLecturer($user, $offering)) {
+            return true;
+        }
+
+        return $user->hasRole('mahasiswa')
+            && $user->student !== null
+            && in_array($offering->status, ['active', 'completed'], true)
+            && $offering->enrollments()
+                ->where('student_id', $user->student->id)
+                ->whereIn('status', ['active', 'completed'])
+                ->exists();
+    }
+
     public function viewAttendanceReport(User $user, CourseOffering $offering): bool
     {
         if ($user->hasRole('super_admin')) {
