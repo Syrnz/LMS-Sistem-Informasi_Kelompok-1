@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
+use App\Http\Controllers\Web\AssignmentController;
 use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
@@ -36,6 +37,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::get('/media/{media_file}', [MediaController::class, 'download'])->name('media.download');
+    Route::get('/tugas', [AssignmentController::class, 'index'])->middleware('role:dosen|mahasiswa')->name('assignments.index');
 
     Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
 
@@ -53,6 +55,14 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::get('/rekap-presensi.csv', [AttendanceReportController::class, 'download'])->name('download');
         });
         Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
+
+        Route::prefix('{course_offering}/tugas')->name('assignments.')->group(function () {
+            Route::post('/', [AssignmentController::class, 'store'])->middleware('role:dosen')->name('store');
+            Route::put('/{assignment}', [AssignmentController::class, 'update'])->middleware('role:dosen')->name('update');
+            Route::delete('/{assignment}', [AssignmentController::class, 'destroy'])->middleware('role:dosen')->name('destroy');
+            Route::post('/{assignment}/terbitkan', [AssignmentController::class, 'publish'])->middleware('role:dosen')->name('publish');
+            Route::post('/{assignment}/tarik', [AssignmentController::class, 'unpublish'])->middleware('role:dosen')->name('unpublish');
+        });
 
         Route::prefix('{course_offering}')->group(function () {
             Route::post('/sessions/{class_session}/check-in', [MyAttendanceController::class, 'checkIn'])

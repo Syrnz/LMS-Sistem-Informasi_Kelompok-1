@@ -7,6 +7,7 @@ use App\Models\CourseOffering;
 use App\Services\Academic\AttendanceReportService;
 use App\Services\Academic\ClassSessionService;
 use App\Services\Academic\MyClassService;
+use App\Services\Learning\AssignmentService;
 use App\Services\Learning\CourseSectionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -40,6 +41,7 @@ class MyClassController extends Controller
         CourseOffering $course_offering,
         CourseSectionService $sections,
         ClassSessionService $classSessions,
+        AssignmentService $assignments,
     ): View {
         Gate::authorize('viewMyClass', $course_offering);
         $user = $request->user();
@@ -50,9 +52,21 @@ class MyClassController extends Controller
         $isStudentPreview = $isLecturer && $request->query('preview') === 'student';
         $item = $this->classes->detail($course_offering, $user);
         $sessions = $classSessions->list($course_offering, $user);
+        $assignmentFilters = $request->validate([
+            'assignments_page' => ['nullable', 'integer', 'min:1'],
+        ]);
         $isStudent = $user->hasRole('mahasiswa');
         $attendanceReport = $isStudent
             ? $this->attendanceReports->forStudent($course_offering, $user)
+            : null;
+        $assignmentPage = $isStudentPreview || $user->can('viewAssignments', $course_offering)
+            ? $assignments->paginateForOffering(
+                $course_offering,
+                ['assignments_page' => $assignmentFilters['assignments_page'] ?? 1],
+                $user,
+                pageName: 'assignments_page',
+                studentPreview: $isStudentPreview,
+            )
             : null;
 
         return view('my-classes.show', [
@@ -80,6 +94,10 @@ class MyClassController extends Controller
             'sessionRoutePrefix' => 'my-classes.sessions',
             'sessionScheduleDays' => $item->schedules->pluck('day_of_week')->unique()->values(),
             'nextMeetingNumber' => ((int) $sessions->max('meeting_number')) + 1,
+            'assignments' => $assignmentPage,
+            'assignmentSections' => $sections->list($course_offering, $user, $isStudentPreview),
+            'assignmentRoutePrefix' => 'my-classes.assignments',
+            'canManageAssignments' => ! $isStudentPreview && $user->can('manageAssignments', $course_offering),
         ]);
     }
 }

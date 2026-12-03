@@ -129,6 +129,7 @@ class MediaStorage
         $id = $media->id;
 
         return DB::table('material_attachments')->where('media_file_id', $id)->exists()
+            || DB::table('assignment_attachments')->where('media_file_id', $id)->exists()
             || DB::table('submission_attachments')->where('media_file_id', $id)->exists()
             || DB::table('announcement_attachments')->where('media_file_id', $id)->exists()
             || DB::table('announcements')->where('cover_media_file_id', $id)->exists()

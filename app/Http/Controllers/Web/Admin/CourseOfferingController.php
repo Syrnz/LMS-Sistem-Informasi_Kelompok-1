@@ -12,6 +12,7 @@ use App\Services\Academic\ClassSessionService;
 use App\Services\Academic\CourseOfferingService;
 use App\Services\Academic\EnrollmentService;
 use App\Services\Academic\OfferingScheduleService;
+use App\Services\Learning\AssignmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,6 +25,7 @@ class CourseOfferingController extends Controller
         private readonly ClassSessionService $classSessions,
         private readonly OfferingScheduleService $schedules,
         private readonly EnrollmentService $enrollments,
+        private readonly AssignmentService $assignments,
     ) {}
 
     public function index(Request $request): View
@@ -66,6 +68,7 @@ class CourseOfferingController extends Controller
         $enrollmentFilters = $request->validate([
             'q' => ['nullable', 'string', 'max:150'],
             'status' => ['nullable', Rule::in(['active', 'dropped', 'completed'])],
+            'assignments_page' => ['nullable', 'integer', 'min:1'],
         ]);
         $studyProgramQuery = StudyProgram::query()->orderBy('code');
 
@@ -91,6 +94,15 @@ class CourseOfferingController extends Controller
             'studyPrograms' => $studyProgramQuery->get(['id', 'code', 'name']),
             'canExpandStudyPrograms' => $request->user()->hasAnyRole(['super_admin', 'admin_prodi']),
             'enrollmentFilters' => $enrollmentFilters,
+            'assignments' => $this->assignments->paginateForOffering(
+                $course_offering,
+                ['assignments_page' => $enrollmentFilters['assignments_page'] ?? 1],
+                $request->user(),
+                pageName: 'assignments_page',
+            ),
+            'assignmentSections' => $course_offering->sections()->orderBy('position')->get(),
+            'assignmentRoutePrefix' => 'admin.course-offerings.assignments',
+            'canManageAssignments' => $request->user()->can('manageAssignments', $course_offering),
         ]);
     }
 

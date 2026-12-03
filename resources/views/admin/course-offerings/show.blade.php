@@ -129,6 +129,11 @@
             </form>
         </section>
 
+        @php
+            $isStudent = false;
+        @endphp
+        @include('assignments._class-list')
+
         @include('academic._class-sessions')
 
         @php
