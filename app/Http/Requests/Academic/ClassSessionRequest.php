@@ -35,8 +35,6 @@ class ClassSessionRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string'],
             'start_at' => [...$required, 'date'],
             'end_at' => [...$required, 'date'],
-            'attendance_open_at' => ['sometimes', 'nullable', 'date'],
-            'attendance_close_at' => ['sometimes', 'nullable', 'date'],
             'room' => ['sometimes', 'nullable', 'string', 'max:100'],
             'meeting_link' => ['sometimes', 'nullable', 'url'],
             'attendance_mode' => [...$required, Rule::in(ClassSession::ATTENDANCE_MODES)],
@@ -59,19 +57,6 @@ class ClassSessionRequest extends FormRequest
                 return;
             }
 
-            $open = $this->input('attendance_open_at', $session?->attendance_open_at);
-            $close = $this->input('attendance_close_at', $session?->attendance_close_at);
-            if (($open === null) !== ($close === null)
-                || ($open && $close && CarbonImmutable::parse($close)->lessThanOrEqualTo(CarbonImmutable::parse($open)))) {
-                $validator->errors()->add('attendance_close_at', 'Waktu penutupan presensi harus setelah waktu pembukaan. Isi kedua waktu atau kosongkan keduanya.');
-
-                return;
-            }
-
-            $mode = $this->input('attendance_mode', $session?->attendance_mode ?? 'manual');
-            if ($mode === 'self_checkin' && (! $open || ! $close)) {
-                $validator->errors()->add('attendance_open_at', 'Mode check-in mandiri wajib memiliki waktu buka dan tutup presensi.');
-            }
         }];
     }
 }

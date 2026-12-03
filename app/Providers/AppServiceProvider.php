@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\ClassSession;
+use App\Services\AuditLogger;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -15,17 +18,17 @@ class AppServiceProvider extends ServiceProvider
         //
     }
 
-    public function boot(): void
+    public function boot(AuditLogger $audit): void
     {
         // Paksa HTTPS di production
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }
 
-        $this->configureRateLimiting();
+        $this->configureRateLimiting($audit);
     }
 
-    private function configureRateLimiting(): void
+    private function configureRateLimiting(AuditLogger $audit): void
     {
         // Seluruh API: per user (atau per IP bila belum login)
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)
@@ -42,5 +45,44 @@ class AppServiceProvider extends ServiceProvider
         // Upload file: lebih ketat
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)
             ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
+
+        RateLimiter::for('attendance-checkin', function (Request $request) use ($audit) {
+            $routeSession = $request->route('class_session');
+            $sessionId = $routeSession instanceof ClassSession ? $routeSession->id : (string) $routeSession;
+            $user = $request->user('sanctum') ?? $request->user();
+            $userId = (string) ($user?->getAuthIdentifier() ?: $request->ip());
+            $key = $userId.'|'.$sessionId;
+            $attempts = max(1, (int) config('lms.attendance.checkin_attempts', 5));
+            $decaySeconds = max(1, (int) config('lms.attendance.checkin_decay_seconds', 60));
+
+            return Limit::perSecond($attempts, $decaySeconds)
+                ->by($key)
+                ->response(function (Request $request, array $headers) use ($audit, $key, $routeSession, $sessionId) {
+                    $message = 'Terlalu banyak percobaan check-in. Coba kembali beberapa saat lagi.';
+
+                    if (Cache::add('attendance-checkin-rate-limit-audit:'.hash('sha256', $key), true, 60)) {
+                        $session = $routeSession instanceof ClassSession
+                            ? $routeSession
+                            : ClassSession::query()->find($sessionId);
+
+                        if ($session !== null) {
+                            $audit->log(
+                                'attendance.checkin_rate_limited',
+                                'academic',
+                                $session,
+                                null,
+                                ['limit_reached' => true],
+                                $request->user('sanctum')?->getAuthIdentifier() ?? $request->user()?->getAuthIdentifier(),
+                            );
+                        }
+                    }
+
+                    if ($request->expectsJson()) {
+                        return response()->json(['message' => $message, 'errors' => []], 429, $headers);
+                    }
+
+                    return back()->withErrors(['code' => $message])->withInput()->setStatusCode(429);
+                });
+        });
     }
 }

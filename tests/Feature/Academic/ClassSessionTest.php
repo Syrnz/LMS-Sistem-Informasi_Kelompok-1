@@ -83,15 +83,15 @@ it('mengelola pertemuan melalui API dan mencatat perubahan audit', function () {
 
     $created = asAcademic($admin)->postJson($path, classSessionPayload5A([
         'attendance_mode' => 'self_checkin',
-        'attendance_open_at' => '2025-09-01 07:45:00',
-        'attendance_close_at' => '2025-09-01 10:15:00',
     ]))->assertCreated()
         ->assertJsonPath('data.meeting_number', 1)
         ->assertJsonPath('data.status', 'scheduled')
         ->assertJsonPath('data.attendance_mode', 'self_checkin');
     $sessionId = $created->json('data.id');
 
-    expect($created->json('data.attendance_code'))->toMatch('/^[A-Z0-9]{8}$/');
+    expect($created->json('data.attendance_code'))->toMatch('/^[A-HJ-KM-NP-Z2-9]{6}$/')
+        ->and($created->json('data.attendance_open_at'))->toBeNull()
+        ->and($created->json('data.attendance_close_at'))->toBeNull();
     $this->assertDatabaseHas('class_sessions', [
         'id' => $sessionId,
         'course_offering_id' => $offering->id,
@@ -187,7 +187,7 @@ it('menegakkan alur status dan menolak penghapusan jika presensi telah dicatat',
         ->assertUnprocessable()->assertJsonValidationErrors('status');
 });
 
-it('menolak jam yang tidak valid, waktu presensi terbalik, dan check-in tanpa jendela', function () {
+it('menolak jam pertemuan yang tidak valid dan membuat mode check-in dengan kode tanpa jendela', function () {
     $admin = makeSuperAdmin();
     $offering = classSessionOfferingFixture();
     $path = "/api/v1/course-offerings/{$offering->id}/sessions";
@@ -195,13 +195,10 @@ it('menolak jam yang tidak valid, waktu presensi terbalik, dan check-in tanpa je
     asAcademic($admin)->postJson($path, classSessionPayload5A([
         'end_at' => '2025-09-01 08:00:00',
     ]))->assertUnprocessable()->assertJsonValidationErrors('end_at');
-    asAcademic($admin)->postJson($path, classSessionPayload5A([
-        'attendance_open_at' => '2025-09-01 10:00:00',
-        'attendance_close_at' => '2025-09-01 09:00:00',
-    ]))->assertUnprocessable()->assertJsonValidationErrors('attendance_close_at');
-    asAcademic($admin)->postJson($path, classSessionPayload5A([
+    $created = asAcademic($admin)->postJson($path, classSessionPayload5A([
         'attendance_mode' => 'self_checkin',
-    ]))->assertUnprocessable()->assertJsonValidationErrors('attendance_open_at');
+    ]))->assertCreated();
+    expect($created->json('data.attendance_code'))->toMatch('/^[A-HJ-KM-NP-Z2-9]{6}$/');
     asAcademic($admin)->postJson($path, classSessionPayload5A(['meeting_number' => 0]))
         ->assertUnprocessable()->assertJsonValidationErrors('meeting_number');
 });
@@ -223,7 +220,8 @@ it('membuat pertemuan dari jadwal secara idempoten dan menyalin lokasi', functio
     $generated = asAcademic($admin)->postJson($url, $range)
         ->assertCreated()
         ->assertJsonPath('meta.created_count', 4)
-        ->assertJsonPath('meta.skipped_count', 0);
+        ->assertJsonPath('meta.skipped_count', 0)
+        ->assertJsonPath('data.0.attendance_mode', 'manual');
 
     expect($generated->json('data'))->toHaveCount(4);
     $this->assertDatabaseHas('class_sessions', [

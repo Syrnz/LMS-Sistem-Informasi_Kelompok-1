@@ -36,6 +36,9 @@
                         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $offering->semester->name }} {{ $offering->semester->academicYear?->name }}</p>
                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ $offering->published_sections_count }} bagian terbit · {{ $offering->published_materials_count }} materi terbit</p>
                         <a href="{{ route('my-classes.show', $offering) }}" class="mt-5 inline-flex text-sm font-medium text-brand-500 hover:text-brand-600">Buka kelas →</a>
+                        @unless ($isLecturer)
+                            <a href="{{ route('my-classes.my-attendance.show', $offering) }}" class="mt-2 inline-flex text-sm font-medium text-brand-500 hover:text-brand-600">Riwayat presensi →</a>
+                        @endunless
                     </article>
                 @empty
                     <p class="py-8 text-sm text-gray-500 dark:text-gray-400 md:col-span-2 xl:col-span-3">Tidak ada kelas untuk filter yang dipilih.</p>

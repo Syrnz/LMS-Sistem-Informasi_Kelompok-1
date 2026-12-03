@@ -15,7 +15,12 @@
                     <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ $item->course->code }} — {{ $item->course->name }} ({{ $item->class_code }})</h2>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $item->course->studyProgram->code }} · {{ $item->semester->name }} {{ $item->semester->academicYear?->name }}</p>
                 </div>
-                <a href="{{ route('admin.course-offerings.edit', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ubah kelas</a>
+                <div class="flex flex-wrap gap-3">
+                    @if ($canManageSessions)
+                        <a href="{{ route('admin.course-offerings.attendance-report.show', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Rekap presensi</a>
+                    @endif
+                    <a href="{{ route('admin.course-offerings.edit', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ubah kelas</a>
+                </div>
             </div>
             <dl class="mt-5 grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
                 <div><dt class="text-gray-500 dark:text-gray-400">Kapasitas</dt><dd class="mt-1 font-medium text-gray-800 dark:text-white/90">{{ $item->capacity }}</dd></div>

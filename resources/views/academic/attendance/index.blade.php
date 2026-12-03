@@ -48,6 +48,118 @@
             </dl>
         </section>
 
+        <section class="{{ $card }}">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">Check-in mandiri</h3>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        Mode saat ini: {{ $session->attendance_mode === 'self_checkin' ? 'Check-in mandiri' : 'Presensi manual' }}
+                    </p>
+                </div>
+                @if (in_array($session->status, ['scheduled', 'open'], true))
+                    <form method="POST" action="{{ route($attendanceRoutePrefix.'.mode', [$item, $session]) }}" class="flex items-end gap-2">
+                        @csrf
+                        @method('PUT')
+                        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">
+                            Mode presensi
+                            <select name="mode" class="{{ $field }}">
+                                <option value="manual" @selected($session->attendance_mode === 'manual')>Manual</option>
+                                <option value="self_checkin" @selected($session->attendance_mode === 'self_checkin')>Check-in mandiri</option>
+                            </select>
+                        </label>
+                        <button class="h-10 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Simpan mode</button>
+                    </form>
+                @endif
+            </div>
+
+            @if ($session->attendance_mode === 'self_checkin')
+                <div class="mt-5 grid gap-5 lg:grid-cols-[1fr_auto]">
+                    <div class="rounded-xl border border-brand-200 bg-brand-50 p-5 text-center dark:border-brand-500/30 dark:bg-brand-500/5">
+                        <p class="text-xs font-semibold tracking-widest text-brand-700 uppercase dark:text-brand-300">Kode presensi</p>
+                        <p class="mt-2 font-mono text-4xl font-bold tracking-[0.3em] text-gray-900 dark:text-white" aria-label="Kode check-in untuk ditampilkan kepada mahasiswa">
+                            {{ $session->attendance_code }}
+                        </p>
+                        <div
+                            class="mt-3 text-sm text-gray-600 dark:text-gray-300"
+                            x-data="{
+                                closeAt: @js($session->attendance_close_at?->timestamp ? $session->attendance_close_at->timestamp * 1000 : null),
+                                remaining: 'Jendela check-in belum dibuka.',
+                                tick() {
+                                    if (!this.closeAt) {
+                                        this.remaining = 'Jendela check-in belum dibuka.';
+                                        return;
+                                    }
+                                    const seconds = Math.max(0, Math.floor((this.closeAt - Date.now()) / 1000));
+                                    this.remaining = seconds === 0
+                                        ? 'Jendela check-in ditutup.'
+                                        : `Sisa waktu ${Math.floor(seconds / 60)} menit ${seconds % 60} detik`;
+                                }
+                            }"
+                            x-init="tick(); setInterval(() => tick(), 1000)"
+                        >
+                            <span x-text="remaining"></span>
+                            @if ($session->attendance_close_at)
+                                <span> · Ditutup {{ $session->attendance_close_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB</span>
+                            @endif
+                        </div>
+                    </div>
+                    <div
+                        class="min-w-56 rounded-xl border border-gray-200 p-4 dark:border-gray-800"
+                        x-data="{
+                            recorded: 0,
+                            total: 0,
+                            error: '',
+                            url: @js(route($attendanceRoutePrefix.'.count', [$item, $session])),
+                            async refresh() {
+                                try {
+                                    const response = await fetch(this.url, { headers: { Accept: 'application/json' } });
+                                    if (!response.ok) throw new Error('Permintaan gagal');
+                                    const result = await response.json();
+                                    this.recorded = result.recorded;
+                                    this.total = result.total;
+                                    this.error = '';
+                                } catch {
+                                    this.error = 'Jumlah check-in belum dapat diperbarui.';
+                                }
+                            }
+                        }"
+                        x-init="refresh(); setInterval(() => refresh(), 10000)"
+                    >
+                        <p class="text-sm text-gray-500 dark:text-gray-400">Mahasiswa sudah check-in</p>
+                        <p class="mt-1 text-2xl font-semibold text-gray-800 dark:text-white/90"><span x-text="recorded">0</span> / <span x-text="total">0</span></p>
+                        <p x-show="error" x-text="error" class="mt-2 text-xs text-red-600 dark:text-red-400" role="status"></p>
+                    </div>
+                </div>
+
+                @if (in_array($session->status, ['scheduled', 'open'], true))
+                    <div class="mt-4 flex flex-wrap items-end gap-3">
+                        <form method="POST" action="{{ route($attendanceRoutePrefix.'.open', [$item, $session]) }}" class="flex flex-wrap items-end gap-2">
+                            @csrf
+                            <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">
+                                Durasi check-in (menit)
+                                <input class="{{ $field }} w-36" type="number" name="duration_minutes" min="1" max="1440" value="{{ config('lms.attendance.default_window_minutes', 15) }}" required>
+                            </label>
+                            <button class="h-10 rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600">
+                                {{ $session->attendance_open_at && $session->attendance_close_at?->isFuture() ? 'Perbarui jendela' : 'Buka check-in' }}
+                            </button>
+                        </form>
+                        @if ($session->status === 'open' && $session->attendance_open_at && $session->attendance_close_at?->isFuture())
+                            <form method="POST" action="{{ route($attendanceRoutePrefix.'.close', [$item, $session]) }}">
+                                @csrf
+                                <button class="h-10 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Tutup check-in sekarang</button>
+                            </form>
+                        @endif
+                        <form method="POST" action="{{ route($attendanceRoutePrefix.'.regenerate-code', [$item, $session]) }}" onsubmit="return confirm('Ganti kode check-in? Kode lama akan langsung tidak berlaku.')">
+                            @csrf
+                            <button class="h-10 rounded-lg border border-amber-300 px-4 text-sm font-medium text-amber-800 dark:border-amber-700 dark:text-amber-300">Ganti kode</button>
+                        </form>
+                    </div>
+                @else
+                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Pertemuan selesai atau dibatalkan; mode, jendela, dan kode tidak dapat diubah.</p>
+                @endif
+            @endif
+        </section>
+
         @if ($session->status === 'cancelled')
             <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
                 Pertemuan dibatalkan. Presensi tidak dapat dicatat atau diubah.

@@ -104,5 +104,13 @@ return [
 
     'attendance' => [
         'min_percentage' => (float) env('LMS_ATTENDANCE_MIN_PERCENTAGE', 75),
+        'code_length' => (int) env('LMS_ATTENDANCE_CODE_LENGTH', 6),
+        'code_alphabet' => (string) env('LMS_ATTENDANCE_CODE_ALPHABET', 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'),
+        'default_window_minutes' => (int) env('LMS_ATTENDANCE_WINDOW_MINUTES', 15),
+        'close_grace_minutes' => (int) env('LMS_ATTENDANCE_CLOSE_GRACE_MINUTES', 30),
+        'checkin_attempts' => 5,
+        'checkin_decay_seconds' => 60,
+        'report_per_page' => 20,
+        'report_csv_max_rows' => 5000,
     ],
 ];

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
 use App\Http\Controllers\Web\AttendanceController;
+use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
+use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
@@ -44,15 +46,34 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
 
     Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
         Route::get('/', [MyClassController::class, 'index'])->name('index');
+        Route::middleware('role:mahasiswa')->get('/{course_offering}/riwayat-presensi', [MyAttendanceController::class, 'show'])
+            ->name('my-attendance.show');
+        Route::middleware('role:dosen')->prefix('{course_offering}')->name('attendance-report.')->group(function () {
+            Route::get('/rekap-presensi', [AttendanceReportController::class, 'show'])->name('show');
+            Route::get('/rekap-presensi.csv', [AttendanceReportController::class, 'download'])->name('download');
+        });
         Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
 
         Route::prefix('{course_offering}')->group(function () {
+            Route::post('/sessions/{class_session}/check-in', [MyAttendanceController::class, 'checkIn'])
+                ->middleware(['role:mahasiswa', 'throttle:attendance-checkin'])
+                ->scopeBindings()->name('check-in');
             Route::get('/pertemuan/{class_session}/presensi', [AttendanceController::class, 'show'])
                 ->scopeBindings()->name('sessions.attendance.show');
             Route::put('/pertemuan/{class_session}/presensi', [AttendanceController::class, 'update'])
                 ->scopeBindings()->name('sessions.attendance.update');
             Route::post('/pertemuan/{class_session}/presensi/tandai-semua-hadir', [AttendanceController::class, 'markAllPresent'])
                 ->scopeBindings()->name('sessions.attendance.mark-all-present');
+            Route::post('/pertemuan/{class_session}/presensi/open', [AttendanceController::class, 'open'])
+                ->scopeBindings()->name('sessions.attendance.open');
+            Route::post('/pertemuan/{class_session}/presensi/close', [AttendanceController::class, 'close'])
+                ->scopeBindings()->name('sessions.attendance.close');
+            Route::post('/pertemuan/{class_session}/presensi/ganti-kode', [AttendanceController::class, 'regenerateCode'])
+                ->scopeBindings()->name('sessions.attendance.regenerate-code');
+            Route::put('/pertemuan/{class_session}/presensi/mode', [AttendanceController::class, 'updateMode'])
+                ->scopeBindings()->name('sessions.attendance.mode');
+            Route::get('/pertemuan/{class_session}/presensi/count', [AttendanceController::class, 'checkinCount'])
+                ->scopeBindings()->name('sessions.attendance.count');
 
             Route::post('/pertemuan', [ClassSessionController::class, 'store'])->name('sessions.store');
             Route::put('/pertemuan/{class_session}', [ClassSessionController::class, 'update'])->name('sessions.update');

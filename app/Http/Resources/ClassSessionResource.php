@@ -11,9 +11,10 @@ class ClassSessionResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $canManage = $request->attributes->has('can_manage_session_attendance_code')
+        $isStudent = $request->user()?->hasRole('mahasiswa') ?? false;
+        $canManage = ! $isStudent && ($request->attributes->has('can_manage_session_attendance_code')
             ? $request->attributes->get('can_manage_session_attendance_code')
-            : ($request->user()?->can('manageSessions', $this->courseOffering) ?? false);
+            : ($request->user()?->can('manageSessions', $this->courseOffering) ?? false));
 
         return [
             'id' => $this->id,
