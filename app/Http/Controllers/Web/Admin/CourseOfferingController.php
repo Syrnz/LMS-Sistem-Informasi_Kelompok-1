@@ -8,6 +8,7 @@ use App\Http\Requests\Academic\OfferingLecturerRequest;
 use App\Models\CourseOffering;
 use App\Models\OfferingLecturer;
 use App\Models\StudyProgram;
+use App\Services\Academic\ClassSessionService;
 use App\Services\Academic\CourseOfferingService;
 use App\Services\Academic\EnrollmentService;
 use App\Services\Academic\OfferingScheduleService;
@@ -20,6 +21,7 @@ class CourseOfferingController extends Controller
 {
     public function __construct(
         private readonly CourseOfferingService $offerings,
+        private readonly ClassSessionService $classSessions,
         private readonly OfferingScheduleService $schedules,
         private readonly EnrollmentService $enrollments,
     ) {}
@@ -71,11 +73,19 @@ class CourseOfferingController extends Controller
             $studyProgramQuery->whereIn('id', $request->user()->managedStudyProgramIds());
         }
 
+        $schedules = $this->schedules->list($course_offering, $request->user());
+        $sessions = $this->classSessions->list($course_offering, $request->user());
+
         return view('admin.course-offerings.show', [
             'title' => 'Detail Kelas Perkuliahan',
             'item' => $course_offering,
+            'sessions' => $sessions,
+            'canManageSessions' => $request->user()->can('manageSessions', $course_offering),
+            'sessionRoutePrefix' => 'admin.course-offerings.sessions',
+            'sessionScheduleDays' => $schedules->pluck('day_of_week')->unique()->values(),
+            'nextMeetingNumber' => ((int) $sessions->max('meeting_number')) + 1,
             'lecturers' => $this->offerings->lecturers($request->user()),
-            'schedules' => $this->schedules->list($course_offering, $request->user()),
+            'schedules' => $schedules,
             'enrollments' => $this->enrollments->paginate($course_offering, $enrollmentFilters, $request->user()),
             'activeEnrollmentCount' => $this->enrollments->activeCount($course_offering, $request->user()),
             'studyPrograms' => $studyProgramQuery->get(['id', 'code', 'name']),

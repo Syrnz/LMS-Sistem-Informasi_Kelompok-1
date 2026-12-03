@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\CourseOffering;
+use App\Services\Academic\ClassSessionService;
 use App\Services\Academic\MyClassService;
 use App\Services\Learning\CourseSectionService;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class MyClassController extends Controller
         Request $request,
         CourseOffering $course_offering,
         CourseSectionService $sections,
+        ClassSessionService $classSessions,
     ): View {
         Gate::authorize('viewMyClass', $course_offering);
         $user = $request->user();
@@ -42,15 +44,25 @@ class MyClassController extends Controller
             : null;
         $isLecturer = $user->hasRole('dosen') && $assignment !== null;
         $isStudentPreview = $isLecturer && $request->query('preview') === 'student';
+        $item = $this->classes->detail($course_offering, $user);
+        $sessions = $classSessions->list($course_offering, $user);
 
         return view('my-classes.show', [
             'title' => 'Detail Kelas',
-            'item' => $this->classes->detail($course_offering, $user),
+            'item' => $item,
             'isLecturer' => $isLecturer,
             'isStudentPreview' => $isStudentPreview,
             'sections' => $sections->list($course_offering, $user, $isStudentPreview),
             'isContentManager' => ! $isStudentPreview && $user->can('manageContent', $course_offering),
             'isAssistant' => $assignment?->teaching_role === 'assistant',
+            'sessions' => $sessions,
+            'canManageSessions' => $user->can('manageSessions', $course_offering),
+            'attendanceSummary' => $user->hasRole('mahasiswa')
+                ? $classSessions->attendanceSummary($course_offering, $user)
+                : null,
+            'sessionRoutePrefix' => 'my-classes.sessions',
+            'sessionScheduleDays' => $item->schedules->pluck('day_of_week')->unique()->values(),
+            'nextMeetingNumber' => ((int) $sessions->max('meeting_number')) + 1,
         ]);
     }
 }

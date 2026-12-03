@@ -101,4 +101,8 @@ return [
     ],
 
     'signed_url_ttl_minutes' => 5,
+
+    'attendance' => [
+        'min_percentage' => (float) env('LMS_ATTENDANCE_MIN_PERCENTAGE', 75),
+    ],
 ];

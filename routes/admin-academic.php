@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\Admin\EnrollmentController;
 use App\Http\Controllers\Web\Admin\OfferingScheduleController;
 use App\Http\Controllers\Web\Admin\SemesterController;
 use App\Http\Controllers\Web\Admin\StudyProgramController;
+use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +60,11 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::post('/{course_offering}/jadwal', [OfferingScheduleController::class, 'store'])->name('schedules.store');
             Route::put('/{course_offering}/jadwal/{offering_schedule}', [OfferingScheduleController::class, 'update'])->name('schedules.update');
             Route::delete('/{course_offering}/jadwal/{offering_schedule}', [OfferingScheduleController::class, 'destroy'])->name('schedules.destroy');
+            Route::post('/{course_offering}/pertemuan', [ClassSessionController::class, 'store'])->name('sessions.store');
+            Route::put('/{course_offering}/pertemuan/{class_session}', [ClassSessionController::class, 'update'])->name('sessions.update');
+            Route::delete('/{course_offering}/pertemuan/{class_session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');
+            Route::post('/{course_offering}/pertemuan/{class_session}/status', [ClassSessionController::class, 'status'])->name('sessions.status');
+            Route::post('/{course_offering}/pertemuan/buat-dari-jadwal', [ClassSessionController::class, 'generate'])->name('sessions.generate');
             Route::get('/{course_offering}/mahasiswa-tersedia', [EnrollmentController::class, 'available'])->name('students.available');
             Route::post('/{course_offering}/peserta/pratinjau', [EnrollmentController::class, 'preview'])->name('enrollments.preview');
             Route::post('/{course_offering}/peserta/status-massal', [EnrollmentController::class, 'bulkUpdate'])->name('enrollments.bulk-update');
