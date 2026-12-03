@@ -11,6 +11,8 @@ use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\MyAttendanceController;
 use App\Http\Controllers\Api\V1\OfferingLecturerController;
 use App\Http\Controllers\Api\V1\OfferingScheduleController;
+use App\Http\Controllers\Api\V1\QuizController;
+use App\Http\Controllers\Api\V1\QuizQuestionController;
 use App\Http\Controllers\Api\V1\SemesterController;
 use App\Http\Controllers\Api\V1\StudyProgramController;
 use App\Http\Controllers\Api\V1\SubmissionController;
@@ -61,6 +63,24 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::delete('/{class_session}', [ClassSessionController::class, 'destroy'])->name('destroy');
         Route::post('/{class_session}/status', [ClassSessionController::class, 'status'])->name('status');
     });
+
+    Route::get('course-offerings/{course_offering}/quizzes', [QuizController::class, 'index'])
+        ->name('course-offerings.quizzes.index');
+    Route::post('course-offerings/{course_offering}/quizzes', [QuizController::class, 'store'])
+        ->name('course-offerings.quizzes.store');
+    Route::get('quizzes/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');
+    Route::put('quizzes/{quiz}', [QuizController::class, 'update'])->name('quizzes.update');
+    Route::delete('quizzes/{quiz}', [QuizController::class, 'destroy'])->name('quizzes.destroy');
+    Route::post('quizzes/{quiz}/publish', [QuizController::class, 'publish'])->name('quizzes.publish');
+    Route::post('quizzes/{quiz}/close', [QuizController::class, 'close'])->name('quizzes.close');
+    Route::post('quizzes/{quiz}/questions/reorder', [QuizQuestionController::class, 'reorder'])
+        ->name('quizzes.questions.reorder');
+    Route::post('quizzes/{quiz}/questions', [QuizQuestionController::class, 'store'])
+        ->name('quizzes.questions.store');
+    Route::put('quiz-questions/{quiz_question}', [QuizQuestionController::class, 'update'])
+        ->name('quiz-questions.update');
+    Route::delete('quiz-questions/{quiz_question}', [QuizQuestionController::class, 'destroy'])
+        ->name('quiz-questions.destroy');
 
     Route::middleware('can:manage academic data')->group(function () {
         Route::apiResource('academic-years', AcademicYearController::class)

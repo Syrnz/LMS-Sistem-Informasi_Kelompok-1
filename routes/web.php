@@ -17,6 +17,7 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::get('/media/{media_file}', [MediaController::class, 'download'])->name('media.download');
     Route::get('/tugas', [AssignmentController::class, 'index'])->middleware('role:dosen|mahasiswa')->name('assignments.index');
+    Route::get('/kuis', [QuizController::class, 'index'])->middleware('role:dosen|mahasiswa')->name('quizzes.index');
 
     Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
 
@@ -51,6 +53,16 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
 
     Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
         Route::get('/', [MyClassController::class, 'index'])->name('index');
+        Route::get('/{course_offering}/kuis', [QuizController::class, 'classIndex'])->name('quizzes.index');
+        Route::post('/{course_offering}/kuis', [QuizController::class, 'store'])->middleware('role:dosen')->name('quizzes.store');
+        Route::put('/{course_offering}/kuis/{quiz}', [QuizController::class, 'update'])->middleware('role:dosen')->name('quizzes.update');
+        Route::delete('/{course_offering}/kuis/{quiz}', [QuizController::class, 'destroy'])->middleware('role:dosen')->name('quizzes.destroy');
+        Route::post('/{course_offering}/kuis/{quiz}/terbitkan', [QuizController::class, 'publish'])->middleware('role:dosen')->name('quizzes.publish');
+        Route::post('/{course_offering}/kuis/{quiz}/tutup', [QuizController::class, 'close'])->middleware('role:dosen')->name('quizzes.close');
+        Route::post('/{course_offering}/kuis/{quiz}/soal', [QuizController::class, 'storeQuestion'])->middleware('role:dosen')->name('quizzes.questions.store');
+        Route::post('/{course_offering}/kuis/{quiz}/soal/urutkan', [QuizController::class, 'reorderQuestions'])->middleware('role:dosen')->name('quizzes.questions.reorder');
+        Route::put('/{course_offering}/kuis/{quiz}/soal/{quiz_question}', [QuizController::class, 'updateQuestion'])->middleware('role:dosen')->name('quizzes.questions.update');
+        Route::delete('/{course_offering}/kuis/{quiz}/soal/{quiz_question}', [QuizController::class, 'destroyQuestion'])->middleware('role:dosen')->name('quizzes.questions.destroy');
         Route::middleware('role:mahasiswa')->get('/{course_offering}/riwayat-presensi', [MyAttendanceController::class, 'show'])
             ->name('my-attendance.show');
         Route::middleware('role:dosen')->prefix('{course_offering}')->name('attendance-report.')->group(function () {
