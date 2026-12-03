@@ -4,8 +4,10 @@ use App\Http\Controllers\Api\V1\AcademicYearController;
 use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\ClassSessionController;
 use App\Http\Controllers\Api\V1\CourseController;
+use App\Http\Controllers\Api\V1\CourseOfferingAttendanceReportController;
 use App\Http\Controllers\Api\V1\CourseOfferingController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
+use App\Http\Controllers\Api\V1\MyAttendanceController;
 use App\Http\Controllers\Api\V1\OfferingLecturerController;
 use App\Http\Controllers\Api\V1\OfferingScheduleController;
 use App\Http\Controllers\Api\V1\SemesterController;
@@ -22,6 +24,28 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
     Route::put('sessions/{class_session}/attendance', [AttendanceController::class, 'update'])->name('sessions.attendance.update');
     Route::post('sessions/{class_session}/attendance/mark-all-present', [AttendanceController::class, 'markAllPresent'])
         ->name('sessions.attendance.mark-all-present');
+    Route::post('sessions/{class_session}/attendance/open', [AttendanceController::class, 'open'])->name('sessions.attendance.open');
+    Route::post('sessions/{class_session}/attendance/close', [AttendanceController::class, 'close'])->name('sessions.attendance.close');
+    Route::post('sessions/{class_session}/attendance/regenerate-code', [AttendanceController::class, 'regenerateCode'])
+        ->name('sessions.attendance.regenerate-code');
+    Route::put('sessions/{class_session}/attendance/mode', [AttendanceController::class, 'updateMode'])
+        ->name('sessions.attendance.mode');
+    Route::get('sessions/{class_session}/attendance/count', [AttendanceController::class, 'checkinCount'])
+        ->name('sessions.attendance.count');
+
+    Route::get('course-offerings/{course_offering}/attendance/report', [CourseOfferingAttendanceReportController::class, 'index'])
+        ->name('course-offerings.attendance-report.index');
+    Route::get('course-offerings/{course_offering}/attendance/report.csv', [CourseOfferingAttendanceReportController::class, 'export'])
+        ->name('course-offerings.attendance-report.export');
+
+    Route::middleware('role:mahasiswa')->prefix('my-classes/{course_offering}')->group(function () {
+        Route::get('attendance', [MyAttendanceController::class, 'show'])
+            ->name('my-classes.attendance.show');
+        Route::post('sessions/{class_session}/check-in', [MyAttendanceController::class, 'checkIn'])
+            ->middleware('throttle:attendance-checkin')
+            ->scopeBindings()
+            ->name('my-classes.sessions.check-in');
+    });
 
     Route::prefix('course-offerings/{course_offering}/sessions')->name('course-offerings.sessions.')->group(function () {
         Route::get('/', [ClassSessionController::class, 'index'])->name('index');

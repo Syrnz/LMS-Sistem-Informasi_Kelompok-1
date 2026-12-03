@@ -63,16 +63,10 @@
                     <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Tautan pertemuan
                         <input class="{{ $sessionField }}" type="url" name="meeting_link">
                     </label>
-                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Presensi dibuka
-                        <input class="{{ $sessionField }}" type="datetime-local" name="attendance_open_at">
-                    </label>
-                    <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">Presensi ditutup
-                        <input class="{{ $sessionField }}" type="datetime-local" name="attendance_close_at">
-                    </label>
                     <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300 md:col-span-2 xl:col-span-3">Deskripsi
                         <textarea class="{{ $sessionField }} h-auto py-2" name="description" rows="2">{{ old('description') }}</textarea>
                     </label>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 md:col-span-2 xl:col-span-3">Check-in mandiri membuat kode otomatis; isi waktu buka dan tutup presensi.</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 md:col-span-2 xl:col-span-3">Kode check-in dibuat otomatis saat mode mandiri dipilih. Buka jendela check-in dari halaman kelola presensi.</p>
                     <button class="w-fit rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">Simpan pertemuan</button>
                 </form>
             </details>
@@ -143,7 +137,27 @@
                         @if ($session->description)
                             <p class="mt-2 whitespace-pre-line text-sm text-gray-600 dark:text-gray-400">{{ $session->description }}</p>
                         @endif
-                        @if ($canManageSessions && $session->attendance_code)
+                        @if (($isStudent ?? false)
+                            && $item->status === 'active'
+                            && $session->attendance_mode === 'self_checkin'
+                            && $session->status === 'open'
+                            && $session->attendance_open_at
+                            && $session->attendance_close_at
+                            && now()->greaterThanOrEqualTo($session->attendance_open_at)
+                            && now()->lessThanOrEqualTo($session->attendance_close_at))
+                            <form method="POST" action="{{ route('my-classes.check-in', [$item, $session]) }}" class="mt-4 flex flex-wrap items-end gap-3">
+                                @csrf
+                                <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-300">
+                                    Check-in mandiri
+                                    <input class="{{ $sessionField }} min-w-48 uppercase" name="code" maxlength="12" autocomplete="one-time-code" autocapitalize="characters" required>
+                                </label>
+                                <button class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">Check-in</button>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">
+                                    Ditutup {{ $session->attendance_close_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB
+                                </p>
+                            </form>
+                        @endif
+                        @if ($canManageSessions && ! ($isStudent ?? false) && $session->attendance_code)
                             <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">Kode check-in: <code>{{ $session->attendance_code }}</code></p>
                         @endif
                     </div>
@@ -194,12 +208,6 @@
                                         </label>
                                         <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Tautan pertemuan
                                             <input class="{{ $sessionField }}" type="url" name="meeting_link" value="{{ $session->meeting_link }}">
-                                        </label>
-                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Presensi dibuka
-                                            <input class="{{ $sessionField }}" type="datetime-local" name="attendance_open_at" value="{{ $session->attendance_open_at?->format('Y-m-d\TH:i') }}">
-                                        </label>
-                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Presensi ditutup
-                                            <input class="{{ $sessionField }}" type="datetime-local" name="attendance_close_at" value="{{ $session->attendance_close_at?->format('Y-m-d\TH:i') }}">
                                         </label>
                                         <button class="w-fit rounded-lg bg-brand-500 px-3 py-2 text-xs font-medium text-white">Simpan perubahan</button>
                                     </form>

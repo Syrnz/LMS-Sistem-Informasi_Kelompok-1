@@ -220,6 +220,20 @@ class AttendanceService
         ];
     }
 
+    /** @return array{recorded: int, total: int} */
+    public function checkinCount(ClassSession $session, User $actor): array
+    {
+        $offering = $this->authorizedOffering($session, $actor);
+
+        return [
+            'recorded' => $session->attendances()->whereNotNull('check_in_at')->count(),
+            'total' => Enrollment::query()
+                ->where('course_offering_id', $offering->id)
+                ->where('status', 'active')
+                ->count(),
+        ];
+    }
+
     /**
      * @param  array<int, array{student_id?: mixed, status?: mixed, note?: mixed}>  $entries
      */

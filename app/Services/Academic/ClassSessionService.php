@@ -9,12 +9,13 @@ use App\Models\OfferingSchedule;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 class ClassSessionService
 {
@@ -26,6 +27,17 @@ class ClassSessionService
         'end_at',
         'attendance_open_at',
         'attendance_close_at',
+        'room',
+        'meeting_link',
+        'attendance_mode',
+    ];
+
+    private const EDITABLE_FIELDS = [
+        'meeting_number',
+        'title',
+        'description',
+        'start_at',
+        'end_at',
         'room',
         'meeting_link',
         'attendance_mode',
@@ -66,10 +78,10 @@ class ClassSessionService
             $this->validateValues($data);
             $this->assertMeetingNumberAvailable($offering, (int) $data['meeting_number']);
 
-            $session = $offering->classSessions()->create(Arr::only($data, self::FIELDS) + [
+            $session = $offering->classSessions()->create(Arr::only($data, self::EDITABLE_FIELDS) + [
                 'created_by' => $actor->id,
                 'status' => 'scheduled',
-                'attendance_code' => $data['attendance_mode'] === 'self_checkin' ? $this->newAttendanceCode() : null,
+                'attendance_code' => $data['attendance_mode'] === 'self_checkin' ? $this->generateCode() : null,
             ]);
             $this->audit->log('class_session.created', 'academic', $session, null, $this->snapshot($session), $actor->id);
 
@@ -85,23 +97,176 @@ class ClassSessionService
             $session = $offering->classSessions()->lockForUpdate()->findOrFail($session->id);
             $this->assertNotFinal($session);
 
-            $merged = array_replace($this->snapshot($session), Arr::only($data, self::FIELDS));
+            $merged = array_replace($this->snapshot($session), Arr::only($data, self::EDITABLE_FIELDS));
             $this->validateValues($merged);
             $this->assertMeetingNumberAvailable($offering, (int) $merged['meeting_number'], $session->id);
             $old = $this->snapshot($session);
-            $wasSelfCheckin = $session->attendance_mode === 'self_checkin';
-            $session->fill(Arr::only($data, self::FIELDS));
-
-            if ($merged['attendance_mode'] === 'self_checkin') {
-                if (! $wasSelfCheckin || blank($session->attendance_code)) {
-                    $session->attendance_code = $this->newAttendanceCode();
-                }
-            } else {
-                $session->attendance_code = null;
-            }
+            $oldMode = $session->attendance_mode;
+            $session->fill(Arr::only($data, self::EDITABLE_FIELDS));
+            $this->applyAttendanceMode($session, $oldMode, $merged['attendance_mode']);
 
             $session->save();
             $this->audit->log('class_session.updated', 'academic', $session, $old, $this->snapshot($session->refresh()), $actor->id);
+
+            return $session->setRelation('courseOffering', $offering);
+        });
+    }
+
+    public function switchMode(ClassSession $session, string $mode, User $actor): ClassSession
+    {
+        return DB::transaction(function () use ($session, $mode, $actor) {
+            [$offering, $session] = $this->lockManagedSession($session, $actor);
+            $this->assertNotFinal($session);
+
+            if (! in_array($mode, ClassSession::ATTENDANCE_MODES, true)) {
+                throw ValidationException::withMessages(['mode' => 'Mode presensi tidak valid.']);
+            }
+
+            if ($session->attendance_mode === $mode) {
+                return $session->setRelation('courseOffering', $offering);
+            }
+
+            $old = $this->snapshot($session);
+            $oldMode = $session->attendance_mode;
+            $session->attendance_mode = $mode;
+            $this->applyAttendanceMode($session, $oldMode, $mode);
+            $session->save();
+            $this->audit->log(
+                'class_session.updated',
+                'academic',
+                $session,
+                $old,
+                $this->snapshot($session->refresh()),
+                $actor->id,
+            );
+
+            return $session->setRelation('courseOffering', $offering);
+        });
+    }
+
+    public function openAttendance(
+        ClassSession $session,
+        ?CarbonInterface $closeAt,
+        User $actor,
+    ): ClassSession {
+        return DB::transaction(function () use ($session, $closeAt, $actor) {
+            [$offering, $session] = $this->lockManagedSession($session, $actor);
+            $this->assertNotFinal($session);
+
+            if ($session->attendance_mode !== 'self_checkin') {
+                throw ValidationException::withMessages([
+                    'attendance_mode' => 'Check-in tidak dapat dibuka pada mode presensi manual.',
+                ]);
+            }
+
+            if (! in_array($session->status, ['scheduled', 'open'], true)) {
+                throw ValidationException::withMessages([
+                    'class_session' => 'Pertemuan ini tidak dapat membuka jendela check-in.',
+                ]);
+            }
+
+            $openedAt = CarbonImmutable::now();
+            $closedAt = $closeAt
+                ? CarbonImmutable::instance($closeAt)
+                : $openedAt->addMinutes($this->positiveConfig('lms.attendance.default_window_minutes'));
+            $graceMinutes = $this->nonNegativeConfig('lms.attendance.close_grace_minutes');
+            $latestCloseAt = CarbonImmutable::instance($session->end_at)->addMinutes($graceMinutes);
+
+            if ($closedAt->lessThanOrEqualTo($openedAt)) {
+                throw ValidationException::withMessages([
+                    'close_at' => 'Waktu penutupan check-in harus setelah waktu pembukaan.',
+                ]);
+            }
+
+            if ($closedAt->greaterThan($latestCloseAt)) {
+                throw ValidationException::withMessages([
+                    'close_at' => 'Waktu penutupan tidak boleh melewati akhir pertemuan dan toleransi yang diizinkan.',
+                ]);
+            }
+
+            $old = $this->snapshot($session);
+            $session->attendance_code = filled($session->attendance_code)
+                ? $session->attendance_code
+                : $this->generateCode();
+            $session->attendance_open_at = $openedAt;
+            $session->attendance_close_at = $closedAt;
+            if ($session->status === 'scheduled') {
+                $session->status = 'open';
+            }
+            $session->save();
+            $this->audit->log(
+                'class_session.attendance_opened',
+                'academic',
+                $session,
+                $old,
+                $this->snapshot($session->refresh()),
+                $actor->id,
+            );
+
+            return $session->setRelation('courseOffering', $offering);
+        });
+    }
+
+    public function closeAttendance(ClassSession $session, User $actor): ClassSession
+    {
+        return DB::transaction(function () use ($session, $actor) {
+            [$offering, $session] = $this->lockManagedSession($session, $actor);
+            $this->assertNotFinal($session);
+
+            if ($session->attendance_mode !== 'self_checkin' || $session->status !== 'open') {
+                throw ValidationException::withMessages([
+                    'class_session' => 'Jendela check-in hanya dapat ditutup pada pertemuan check-in yang sedang berlangsung.',
+                ]);
+            }
+
+            if ($session->attendance_open_at === null || $session->attendance_close_at === null) {
+                throw ValidationException::withMessages([
+                    'class_session' => 'Jendela check-in belum dibuka.',
+                ]);
+            }
+
+            $now = CarbonImmutable::now();
+            $closedAt = $now->lessThanOrEqualTo($session->attendance_open_at)
+                ? CarbonImmutable::instance($session->attendance_open_at)->addSecond()
+                : $now;
+            $old = $this->snapshot($session);
+            $session->attendance_close_at = $closedAt;
+            $session->save();
+            $this->audit->log(
+                'class_session.attendance_closed',
+                'academic',
+                $session,
+                $old,
+                $this->snapshot($session->refresh()),
+                $actor->id,
+            );
+
+            return $session->setRelation('courseOffering', $offering);
+        });
+    }
+
+    public function regenerateCode(ClassSession $session, User $actor): ClassSession
+    {
+        return DB::transaction(function () use ($session, $actor) {
+            [$offering, $session] = $this->lockManagedSession($session, $actor);
+            $this->assertNotFinal($session);
+
+            if ($session->attendance_mode !== 'self_checkin') {
+                throw ValidationException::withMessages([
+                    'attendance_mode' => 'Kode presensi hanya tersedia pada mode check-in mandiri.',
+                ]);
+            }
+
+            $session->attendance_code = $this->generateCode();
+            $session->save();
+            $this->audit->log(
+                'class_session.code_regenerated',
+                'academic',
+                $session,
+                ['attendance_code_changed' => true],
+                ['attendance_code_changed' => true],
+                $actor->id,
+            );
 
             return $session->setRelation('courseOffering', $offering);
         });
@@ -339,11 +504,6 @@ class ClassSessionService
             ]);
         }
 
-        if ($data['attendance_mode'] === 'self_checkin' && ($open === null || $close === null)) {
-            throw ValidationException::withMessages([
-                'attendance_open_at' => 'Mode check-in mandiri wajib memiliki waktu buka dan tutup presensi.',
-            ]);
-        }
     }
 
     private function assertMeetingNumberAvailable(CourseOffering $offering, int $meetingNumber, ?string $exceptId = null): void
@@ -408,9 +568,68 @@ class ClassSessionService
         return $slots;
     }
 
-    private function newAttendanceCode(): string
+    private function generateCode(): string
     {
-        return Str::upper(Str::random(8));
+        $length = (int) config('lms.attendance.code_length', 6);
+        $alphabet = (string) config('lms.attendance.code_alphabet', 'ABCDEFGHJKMNPQRSTUVWXYZ23456789');
+
+        if ($length < 1 || $length > 12
+            || preg_match('/^[A-HJ-KM-NP-Z2-9]+$/', $alphabet) !== 1
+            || count(array_unique(str_split($alphabet))) !== strlen($alphabet)) {
+            throw new LogicException('Konfigurasi kode check-in harus memakai 1–12 karakter dan alfabet unik tanpa karakter ambigu.');
+        }
+
+        $code = '';
+        for ($index = 0; $index < $length; $index++) {
+            $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+
+        return $code;
+    }
+
+    private function applyAttendanceMode(ClassSession $session, string $oldMode, string $newMode): void
+    {
+        if ($newMode === 'self_checkin') {
+            if ($oldMode !== 'self_checkin' || blank($session->attendance_code)) {
+                $session->attendance_code = $this->generateCode();
+            }
+
+            return;
+        }
+
+        $session->attendance_code = null;
+        $session->attendance_open_at = null;
+        $session->attendance_close_at = null;
+    }
+
+    /** @return array{0: CourseOffering, 1: ClassSession} */
+    private function lockManagedSession(ClassSession $session, User $actor): array
+    {
+        $offering = CourseOffering::query()->lockForUpdate()->findOrFail($session->course_offering_id);
+        $this->authorizeManage($offering, $actor);
+        $session = $offering->classSessions()->lockForUpdate()->findOrFail($session->id);
+
+        return [$offering, $session];
+    }
+
+    private function positiveConfig(string $key): int
+    {
+        $value = (int) config($key, 1);
+        if ($value < 1) {
+            throw new LogicException("Konfigurasi {$key} harus lebih besar dari nol.");
+        }
+
+        return $value;
+    }
+
+    private function nonNegativeConfig(string $key): int
+    {
+        $value = (int) config($key, 0);
+        if ($value < 0) {
+            throw new LogicException("Konfigurasi {$key} tidak boleh negatif.");
+        }
+
+        return $value;
     }
 
     private function snapshot(ClassSession $session): array

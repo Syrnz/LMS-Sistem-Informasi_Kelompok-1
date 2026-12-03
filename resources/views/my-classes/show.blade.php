@@ -6,6 +6,11 @@
     @endphp
     <div class="space-y-6">
         <x-common.page-breadcrumb :pageTitle="$title" />
+        @if (session('status'))
+            <div class="rounded-xl border border-green-300 bg-green-50 p-4 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-200" role="status">
+                {{ session('status') }}
+            </div>
+        @endif
 
         @if ($isStudentPreview)
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-300 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-700 dark:bg-blue-900/20 dark:text-blue-200">
@@ -26,6 +31,14 @@
             @if ($isLecturer && ! $isStudentPreview)
                 <div class="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
                     <a href="{{ route('my-classes.show', $item) }}?preview=student" class="inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Pratinjau sebagai Mahasiswa</a>
+                    @if ($canManageSessions)
+                        <a href="{{ route('my-classes.attendance-report.show', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Rekap presensi</a>
+                    @endif
+                </div>
+            @endif
+            @if ($isStudent)
+                <div class="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
+                    <a href="{{ route('my-classes.my-attendance.show', $item) }}" class="inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Riwayat presensi saya</a>
                 </div>
             @endif
         </section>
