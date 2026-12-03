@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcademicYearController;
+use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\ClassSessionController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\CourseOfferingController;
@@ -17,6 +18,11 @@ use Illuminate\Support\Facades\Route;
 |     require __DIR__.'/academic.php';
 */
 Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(function () {
+    Route::get('sessions/{class_session}/attendance', [AttendanceController::class, 'index'])->name('sessions.attendance.index');
+    Route::put('sessions/{class_session}/attendance', [AttendanceController::class, 'update'])->name('sessions.attendance.update');
+    Route::post('sessions/{class_session}/attendance/mark-all-present', [AttendanceController::class, 'markAllPresent'])
+        ->name('sessions.attendance.mark-all-present');
+
     Route::prefix('course-offerings/{course_offering}/sessions')->name('course-offerings.sessions.')->group(function () {
         Route::get('/', [ClassSessionController::class, 'index'])->name('index');
         Route::post('/', [ClassSessionController::class, 'store'])->name('store');

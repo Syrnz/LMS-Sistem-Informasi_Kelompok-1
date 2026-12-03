@@ -148,64 +148,67 @@
                         @endif
                     </div>
 
-                    @if ($canManageSessions && in_array($session->status, ['scheduled', 'open'], true))
+                    @if ($canManageSessions)
                         <div class="flex flex-wrap gap-2">
-                            <form method="POST" action="{{ route($sessionRoutePrefix.'.status', [$item, $session]) }}" class="flex items-center gap-2">
-                                @csrf
-                                <select name="status" class="{{ $sessionField }} min-w-36">
-                                    @if ($session->status === 'scheduled')
-                                        <option value="open">Buka presensi</option>
-                                        <option value="cancelled">Batalkan</option>
-                                    @else
-                                        <option value="completed">Tandai selesai</option>
-                                        <option value="cancelled">Batalkan</option>
-                                        <option value="scheduled">Jadwalkan kembali</option>
-                                    @endif
-                                </select>
-                                <button class="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Ubah status</button>
-                            </form>
-                            <details>
-                                <summary class="cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Ubah</summary>
-                                <form method="POST" action="{{ route($sessionRoutePrefix.'.update', [$item, $session]) }}" class="mt-3 grid min-w-64 gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-                                    @csrf @method('PUT')
-                                    <input type="hidden" name="meeting_number" value="{{ $session->meeting_number }}">
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Judul
-                                        <input class="{{ $sessionField }}" name="title" maxlength="150" value="{{ $session->title }}">
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Deskripsi
-                                        <textarea class="{{ $sessionField }} h-auto py-2" name="description" rows="2">{{ $session->description }}</textarea>
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Mulai
-                                        <input class="{{ $sessionField }}" type="datetime-local" name="start_at" value="{{ $session->start_at->format('Y-m-d\TH:i') }}" required>
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Selesai
-                                        <input class="{{ $sessionField }}" type="datetime-local" name="end_at" value="{{ $session->end_at->format('Y-m-d\TH:i') }}" required>
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Mode presensi
-                                        <select class="{{ $sessionField }}" name="attendance_mode">
-                                            <option value="manual" @selected($session->attendance_mode === 'manual')>Manual</option>
-                                            <option value="self_checkin" @selected($session->attendance_mode === 'self_checkin')>Check-in mandiri</option>
-                                        </select>
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Ruang
-                                        <input class="{{ $sessionField }}" name="room" maxlength="100" value="{{ $session->room }}">
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Tautan pertemuan
-                                        <input class="{{ $sessionField }}" type="url" name="meeting_link" value="{{ $session->meeting_link }}">
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Presensi dibuka
-                                        <input class="{{ $sessionField }}" type="datetime-local" name="attendance_open_at" value="{{ $session->attendance_open_at?->format('Y-m-d\TH:i') }}">
-                                    </label>
-                                    <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Presensi ditutup
-                                        <input class="{{ $sessionField }}" type="datetime-local" name="attendance_close_at" value="{{ $session->attendance_close_at?->format('Y-m-d\TH:i') }}">
-                                    </label>
-                                    <button class="w-fit rounded-lg bg-brand-500 px-3 py-2 text-xs font-medium text-white">Simpan perubahan</button>
+                            <a href="{{ route($sessionRoutePrefix.'.attendance.show', [$item, $session]) }}" class="rounded-lg bg-brand-500 px-3 py-2 text-xs font-medium text-white hover:bg-brand-600">Kelola presensi</a>
+                            @if (in_array($session->status, ['scheduled', 'open'], true))
+                                <form method="POST" action="{{ route($sessionRoutePrefix.'.status', [$item, $session]) }}" class="flex items-center gap-2">
+                                    @csrf
+                                    <select name="status" class="{{ $sessionField }} min-w-36">
+                                        @if ($session->status === 'scheduled')
+                                            <option value="open">Buka presensi</option>
+                                            <option value="cancelled">Batalkan</option>
+                                        @else
+                                            <option value="completed">Tandai selesai</option>
+                                            <option value="cancelled">Batalkan</option>
+                                            <option value="scheduled">Jadwalkan kembali</option>
+                                        @endif
+                                    </select>
+                                    <button class="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Ubah status</button>
                                 </form>
-                            </details>
-                            <form method="POST" action="{{ route($sessionRoutePrefix.'.destroy', [$item, $session]) }}" onsubmit="return confirm('Hapus pertemuan ini?')">
-                                @csrf @method('DELETE')
-                                <button class="rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-800 dark:text-red-300">Hapus</button>
-                            </form>
+                                <details>
+                                    <summary class="cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Ubah</summary>
+                                    <form method="POST" action="{{ route($sessionRoutePrefix.'.update', [$item, $session]) }}" class="mt-3 grid min-w-64 gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                                        @csrf @method('PUT')
+                                        <input type="hidden" name="meeting_number" value="{{ $session->meeting_number }}">
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Judul
+                                            <input class="{{ $sessionField }}" name="title" maxlength="150" value="{{ $session->title }}">
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Deskripsi
+                                            <textarea class="{{ $sessionField }} h-auto py-2" name="description" rows="2">{{ $session->description }}</textarea>
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Mulai
+                                            <input class="{{ $sessionField }}" type="datetime-local" name="start_at" value="{{ $session->start_at->format('Y-m-d\TH:i') }}" required>
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Selesai
+                                            <input class="{{ $sessionField }}" type="datetime-local" name="end_at" value="{{ $session->end_at->format('Y-m-d\TH:i') }}" required>
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Mode presensi
+                                            <select class="{{ $sessionField }}" name="attendance_mode">
+                                                <option value="manual" @selected($session->attendance_mode === 'manual')>Manual</option>
+                                                <option value="self_checkin" @selected($session->attendance_mode === 'self_checkin')>Check-in mandiri</option>
+                                            </select>
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Ruang
+                                            <input class="{{ $sessionField }}" name="room" maxlength="100" value="{{ $session->room }}">
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Tautan pertemuan
+                                            <input class="{{ $sessionField }}" type="url" name="meeting_link" value="{{ $session->meeting_link }}">
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Presensi dibuka
+                                            <input class="{{ $sessionField }}" type="datetime-local" name="attendance_open_at" value="{{ $session->attendance_open_at?->format('Y-m-d\TH:i') }}">
+                                        </label>
+                                        <label class="grid gap-1 text-xs text-gray-600 dark:text-gray-400">Presensi ditutup
+                                            <input class="{{ $sessionField }}" type="datetime-local" name="attendance_close_at" value="{{ $session->attendance_close_at?->format('Y-m-d\TH:i') }}">
+                                        </label>
+                                        <button class="w-fit rounded-lg bg-brand-500 px-3 py-2 text-xs font-medium text-white">Simpan perubahan</button>
+                                    </form>
+                                </details>
+                                <form method="POST" action="{{ route($sessionRoutePrefix.'.destroy', [$item, $session]) }}" onsubmit="return confirm('Hapus pertemuan ini?')">
+                                    @csrf @method('DELETE')
+                                    <button class="rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-800 dark:text-red-300">Hapus</button>
+                                </form>
+                            @endif
                         </div>
                     @endif
                 </div>

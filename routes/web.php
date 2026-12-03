@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
+use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
@@ -46,6 +47,13 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
 
         Route::prefix('{course_offering}')->group(function () {
+            Route::get('/pertemuan/{class_session}/presensi', [AttendanceController::class, 'show'])
+                ->scopeBindings()->name('sessions.attendance.show');
+            Route::put('/pertemuan/{class_session}/presensi', [AttendanceController::class, 'update'])
+                ->scopeBindings()->name('sessions.attendance.update');
+            Route::post('/pertemuan/{class_session}/presensi/tandai-semua-hadir', [AttendanceController::class, 'markAllPresent'])
+                ->scopeBindings()->name('sessions.attendance.mark-all-present');
+
             Route::post('/pertemuan', [ClassSessionController::class, 'store'])->name('sessions.store');
             Route::put('/pertemuan/{class_session}', [ClassSessionController::class, 'update'])->name('sessions.update');
             Route::delete('/pertemuan/{class_session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');

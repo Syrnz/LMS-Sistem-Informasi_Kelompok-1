@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\Admin\EnrollmentController;
 use App\Http\Controllers\Web\Admin\OfferingScheduleController;
 use App\Http\Controllers\Web\Admin\SemesterController;
 use App\Http\Controllers\Web\Admin\StudyProgramController;
+use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
@@ -65,6 +66,12 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::delete('/{course_offering}/pertemuan/{class_session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');
             Route::post('/{course_offering}/pertemuan/{class_session}/status', [ClassSessionController::class, 'status'])->name('sessions.status');
             Route::post('/{course_offering}/pertemuan/buat-dari-jadwal', [ClassSessionController::class, 'generate'])->name('sessions.generate');
+            Route::get('/{course_offering}/pertemuan/{class_session}/presensi', [AttendanceController::class, 'show'])
+                ->scopeBindings()->name('sessions.attendance.show');
+            Route::put('/{course_offering}/pertemuan/{class_session}/presensi', [AttendanceController::class, 'update'])
+                ->scopeBindings()->name('sessions.attendance.update');
+            Route::post('/{course_offering}/pertemuan/{class_session}/presensi/tandai-semua-hadir', [AttendanceController::class, 'markAllPresent'])
+                ->scopeBindings()->name('sessions.attendance.mark-all-present');
             Route::get('/{course_offering}/mahasiswa-tersedia', [EnrollmentController::class, 'available'])->name('students.available');
             Route::post('/{course_offering}/peserta/pratinjau', [EnrollmentController::class, 'preview'])->name('enrollments.preview');
             Route::post('/{course_offering}/peserta/status-massal', [EnrollmentController::class, 'bulkUpdate'])->name('enrollments.bulk-update');
