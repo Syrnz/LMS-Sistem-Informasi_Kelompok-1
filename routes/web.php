@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportContro
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
+use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\LearningMaterialController;
@@ -45,6 +46,12 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
 
         Route::prefix('{course_offering}')->group(function () {
+            Route::post('/pertemuan', [ClassSessionController::class, 'store'])->name('sessions.store');
+            Route::put('/pertemuan/{class_session}', [ClassSessionController::class, 'update'])->name('sessions.update');
+            Route::delete('/pertemuan/{class_session}', [ClassSessionController::class, 'destroy'])->name('sessions.destroy');
+            Route::post('/pertemuan/{class_session}/status', [ClassSessionController::class, 'status'])->name('sessions.status');
+            Route::post('/pertemuan/buat-dari-jadwal', [ClassSessionController::class, 'generate'])->name('sessions.generate');
+
             Route::post('/bagian', [CourseSectionController::class, 'store'])->name('sections.store');
             Route::put('/bagian/{section}', [CourseSectionController::class, 'update'])->name('sections.update');
             Route::delete('/bagian/{section}', [CourseSectionController::class, 'destroy'])->name('sections.destroy');

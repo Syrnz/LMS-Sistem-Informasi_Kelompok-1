@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcademicYearController;
+use App\Http\Controllers\Api\V1\ClassSessionController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\CourseOfferingController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
@@ -16,6 +17,16 @@ use Illuminate\Support\Facades\Route;
 |     require __DIR__.'/academic.php';
 */
 Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(function () {
+    Route::prefix('course-offerings/{course_offering}/sessions')->name('course-offerings.sessions.')->group(function () {
+        Route::get('/', [ClassSessionController::class, 'index'])->name('index');
+        Route::post('/', [ClassSessionController::class, 'store'])->name('store');
+        Route::post('/generate', [ClassSessionController::class, 'generate'])->name('generate');
+        Route::get('/{class_session}', [ClassSessionController::class, 'show'])->name('show');
+        Route::put('/{class_session}', [ClassSessionController::class, 'update'])->name('update');
+        Route::delete('/{class_session}', [ClassSessionController::class, 'destroy'])->name('destroy');
+        Route::post('/{class_session}/status', [ClassSessionController::class, 'status'])->name('status');
+    });
+
     Route::middleware('can:manage academic data')->group(function () {
         Route::apiResource('academic-years', AcademicYearController::class)
             ->parameters(['academic-years' => 'academic_year'])->names('academic-years');

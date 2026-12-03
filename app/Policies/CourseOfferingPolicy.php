@@ -55,6 +55,52 @@ class CourseOfferingPolicy
                 ->exists();
     }
 
+    public function manageSessions(User $user, CourseOffering $offering): bool
+    {
+        if (in_array($offering->status, ['completed', 'cancelled'], true)) {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        return $this->isAssignedLecturer($user, $offering, ['coordinator', 'lecturer']);
+    }
+
+    public function viewSessions(User $user, CourseOffering $offering): bool
+    {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        if ($this->isAssignedLecturer($user, $offering)) {
+            return true;
+        }
+
+        return $this->viewMyClass($user, $offering);
+    }
+
     public function viewContent(User $user, CourseOffering $offering): bool
     {
         if ($user->hasRole('super_admin')) {
@@ -95,5 +141,25 @@ class CourseOfferingPolicy
                 ->where('lecturer_id', $user->lecturer->id)
                 ->whereIn('teaching_role', ['coordinator', 'lecturer'])
                 ->exists();
+    }
+
+    /** @param array<int, string>|null $roles */
+    private function isAssignedLecturer(User $user, CourseOffering $offering, ?array $roles = null): bool
+    {
+        if (! $user->hasRole('dosen') || $user->lecturer === null) {
+            return false;
+        }
+
+        $assignments = $offering->offeringLecturers();
+
+        if ($offering->relationLoaded('offeringLecturers')) {
+            return $offering->offeringLecturers->contains(fn ($assignment) => $assignment->lecturer_id === $user->lecturer->id
+                && ($roles === null || in_array($assignment->teaching_role, $roles, true)));
+        }
+
+        return $assignments
+            ->where('lecturer_id', $user->lecturer->id)
+            ->when($roles, fn ($query) => $query->whereIn('teaching_role', $roles))
+            ->exists();
     }
 }

@@ -124,6 +124,8 @@
             </form>
         </section>
 
+        @include('academic._class-sessions')
+
         @php
             $activePercentage = $item->capacity > 0 ? min(100, (int) round($activeEnrollmentCount / $item->capacity * 100)) : 0;
         @endphp

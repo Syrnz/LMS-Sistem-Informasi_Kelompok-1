@@ -59,6 +59,8 @@
             </div>
         </section>
 
+        @include('academic._class-sessions')
+
         <section class="{{ $card }}">
             <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Dosen Pengampu</h2>
             <div class="mt-4 flex flex-wrap gap-3">

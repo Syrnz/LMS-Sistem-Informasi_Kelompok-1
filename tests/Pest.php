@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\AcademicYear;
+use App\Models\Course;
+use App\Models\CourseOffering;
 use App\Models\Lecturer;
 use App\Models\Semester;
 use App\Models\Student;
@@ -169,6 +171,29 @@ function offeringFixture(Semester $semester): string
     ]);
 
     return $offeringId;
+}
+
+function classSessionOfferingFixture(string $status = 'active', ?StudyProgram $program = null): CourseOffering
+{
+    static $sequence = 0;
+    $sequence++;
+    $program ??= studyProgram();
+    $semester = semesterFixture(academicYearFixture(['name' => '2025/2026 Sesi '.$sequence]));
+    $course = Course::create([
+        'study_program_id' => $program->id,
+        'code' => 'CS'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
+        'name' => 'Kelas Pertemuan '.$sequence,
+        'credits' => 3,
+    ]);
+
+    return CourseOffering::create([
+        'course_id' => $course->id,
+        'semester_id' => $semester->id,
+        'class_code' => 'A',
+        'capacity' => 30,
+        'delivery_mode' => 'offline',
+        'status' => $status,
+    ]);
 }
 
 /** Request API sebagai $user (cookie session + header same-origin Sanctum). */
