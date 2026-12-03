@@ -8,7 +8,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['assignment_id', 'student_id', 'status', 'submitted_at'])]
+#[Fillable([
+    'assignment_id',
+    'student_id',
+    'status',
+    'submitted_at',
+    'score',
+    'feedback',
+    'graded_by',
+    'graded_at',
+])]
 class AssignmentSubmission extends Model
 {
     use HasUuids;
@@ -17,7 +26,11 @@ class AssignmentSubmission extends Model
 
     protected function casts(): array
     {
-        return ['submitted_at' => 'immutable_datetime'];
+        return [
+            'submitted_at' => 'immutable_datetime',
+            'score' => 'decimal:2',
+            'graded_at' => 'immutable_datetime',
+        ];
     }
 
     public function assignment(): BelongsTo
@@ -28,6 +41,11 @@ class AssignmentSubmission extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function grader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'graded_by');
     }
 
     public function attempts(): HasMany

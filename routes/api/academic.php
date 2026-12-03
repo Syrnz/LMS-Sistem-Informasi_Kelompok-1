@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\OfferingScheduleController;
 use App\Http\Controllers\Api\V1\SemesterController;
 use App\Http\Controllers\Api\V1\StudyProgramController;
 use App\Http\Controllers\Api\V1\SubmissionController;
+use App\Http\Controllers\Api\V1\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -95,6 +96,18 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         ->middleware('role:mahasiswa')->name('assignments.my-submission');
     Route::post('assignments/{assignment}/submissions', [SubmissionController::class, 'store'])
         ->middleware(['role:mahasiswa', 'throttle:uploads'])->name('assignments.submissions.store');
+    Route::get('assignments/{assignment}/submissions', [SubmissionGradingController::class, 'index'])
+        ->name('assignments.submissions.index');
+    Route::put('assignments/{assignment}/submissions/grades', [SubmissionGradingController::class, 'gradeMany'])
+        ->name('assignments.submissions.grades');
+    Route::get('assignment-submissions/{assignment_submission}', [SubmissionGradingController::class, 'show'])
+        ->name('assignment-submissions.show');
+    Route::put('assignment-submissions/{assignment_submission}/grade', [SubmissionGradingController::class, 'grade'])
+        ->name('assignment-submissions.grade');
+    Route::get('course-offerings/{course_offering}/assignment-report', [SubmissionGradingController::class, 'report'])
+        ->name('course-offerings.assignment-report.index');
+    Route::get('course-offerings/{course_offering}/assignment-report.csv', [SubmissionGradingController::class, 'exportReport'])
+        ->name('course-offerings.assignment-report.export');
     Route::post('assignments/{assignment}/publish', [AssignmentController::class, 'publish'])->name('assignments.publish');
     Route::post('assignments/{assignment}/unpublish', [AssignmentController::class, 'unpublish'])->name('assignments.unpublish');
     Route::apiResource('assignments', AssignmentController::class)->only(['show', 'update', 'destroy']);

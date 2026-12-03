@@ -34,6 +34,9 @@
                     @if ($canManageSessions)
                         <a href="{{ route('my-classes.attendance-report.show', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Rekap presensi</a>
                     @endif
+                    @if ($canViewAssignmentReport)
+                        <a href="{{ route('my-classes.assignment-report.show', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Rekap tugas</a>
+                    @endif
                 </div>
             @endif
             @if ($isStudent)

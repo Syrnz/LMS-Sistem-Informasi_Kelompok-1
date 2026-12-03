@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
 use App\Http\Controllers\Web\AssignmentController;
+use App\Http\Controllers\Web\AssignmentReportController;
 use App\Http\Controllers\Web\AssignmentSubmissionController;
 use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AttendanceReportController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -109,6 +111,17 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::post('/materi/{material}/arsipkan', [LearningMaterialController::class, 'archive'])->name('materials.archive');
             Route::delete('/materi/{material}/lampiran/{media_file}', [LearningMaterialController::class, 'destroyAttachment'])
                 ->name('materials.attachments.destroy');
+        });
+    });
+
+    Route::middleware('role:dosen|admin_prodi|super_admin')->prefix('kelas-saya/{course_offering}')->group(function () {
+        Route::get('/rekap-tugas', [AssignmentReportController::class, 'show'])->name('my-classes.assignment-report.show');
+        Route::get('/rekap-tugas.csv', [AssignmentReportController::class, 'download'])->name('my-classes.assignment-report.download');
+        Route::prefix('tugas/{assignment}/penilaian')->name('my-classes.submissions.')->group(function () {
+            Route::get('/', [SubmissionGradingController::class, 'index'])->name('index');
+            Route::put('/massal', [SubmissionGradingController::class, 'gradeMany'])->name('grade-many');
+            Route::get('/pengumpulan/{assignment_submission}', [SubmissionGradingController::class, 'show'])->name('show');
+            Route::put('/pengumpulan/{assignment_submission}', [SubmissionGradingController::class, 'grade'])->name('grade');
         });
     });
 

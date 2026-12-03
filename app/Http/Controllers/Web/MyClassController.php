@@ -98,6 +98,9 @@ class MyClassController extends Controller
             'assignmentSections' => $sections->list($course_offering, $user, $isStudentPreview),
             'assignmentRoutePrefix' => 'my-classes.assignments',
             'canManageAssignments' => ! $isStudentPreview && $user->can('manageAssignments', $course_offering),
+            'canViewAssignmentReport' => ! $isStudentPreview && $user->can('viewAssignmentReport', $course_offering),
+            'canViewSubmissions' => ! $isStudentPreview && $user->can('viewSubmissions', $course_offering),
+            'submissionRoutePrefix' => 'my-classes.submissions',
         ]);
     }
 }

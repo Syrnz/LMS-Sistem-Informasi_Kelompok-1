@@ -46,6 +46,8 @@
                         <div class="mt-3 flex flex-wrap gap-3">
                             @if ($isStudent)
                                 <a href="{{ route('my-classes.assignments.show', [$offering, $assignment]) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Lihat detail dan kumpulkan</a>
+                            @else
+                                <a href="{{ route('my-classes.submissions.index', [$offering, $assignment]) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Buka penilaian</a>
                             @endif
                             <a href="{{ route('my-classes.show', $offering) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Buka kelas</a>
                         </div>

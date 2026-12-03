@@ -94,6 +94,26 @@
             @endif
         </section>
 
+        @if ($submission?->status === 'graded')
+            <section class="{{ $card }}">
+                <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Hasil penilaian</h2>
+                <p class="mt-2 text-2xl font-semibold text-gray-800 dark:text-white/90">
+                    {{ number_format((float) $submission->score, 2, ',', '.') }}
+                    <span class="text-sm font-normal text-gray-500 dark:text-gray-400">/ {{ number_format((float) $assignment->max_score, 2, ',', '.') }}</span>
+                </p>
+                @if ($submission->feedback)
+                    <div class="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
+                        <h3 class="text-sm font-semibold text-gray-800 dark:text-white/90">Umpan balik dosen</h3>
+                        <p class="mt-2 whitespace-pre-line text-sm text-gray-700 dark:text-gray-300">{{ $submission->feedback }}</p>
+                    </div>
+                @endif
+            </section>
+        @elseif ($submission?->graded_at)
+            <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
+                Pengumpulan terbaru menunggu penilaian ulang. Nilai sebelumnya disembunyikan sampai penilaian diperbarui.
+            </p>
+        @endif
+
         <section class="{{ $card }}">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>

@@ -107,6 +107,9 @@
                                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $assignment->section->title }} · {{ $assignment->due_at?->setTimezone('Asia/Jakarta')->format('d/m/Y H:i') ?? 'Tanpa tenggat' }} WIB · {{ ucfirst($assignment->status) }}</p>
                                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $assignment->submission_count }} pengumpulan · {{ $assignment->pending_grading_count ?? 0 }} belum dinilai</p>
                             </div>
+                            @if ($canViewSubmissions)
+                                <a href="{{ route($submissionRoutePrefix.'.index', [$item, $assignment]) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Lihat penilaian</a>
+                            @endif
                             @if ($canManageAssignments)
                                 <div class="flex gap-2">
                                     @if ($assignment->status === 'published')

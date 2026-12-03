@@ -114,5 +114,7 @@ return [
     'assignments' => [
         'max_attempts' => 10,
         'per_page' => 20,
+        'report_per_page' => 20,
+        'report_csv_max_rows' => 5000,
     ],
 ];
