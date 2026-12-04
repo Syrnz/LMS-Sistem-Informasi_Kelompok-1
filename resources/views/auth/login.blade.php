@@ -88,9 +88,9 @@
                                                 Ingat saya
                                             </label>
                                         </div>
-                                        <a href="{{ route('password.request') }}" class="text-brand-500 hover:text-brand-600 dark:text-brand-400 text-sm">
-                                            Lupa kata sandi?
-                                        </a>
+                                        <text class="text-brand-500 hover:text-brand-600 dark:text-brand-400 text-sm">
+                                            Lupa kata sandi? Hubungi Admin Prodi !
+                                    </text>
                                     </div>
 
                                     @if (config('services.recaptcha.enabled'))
