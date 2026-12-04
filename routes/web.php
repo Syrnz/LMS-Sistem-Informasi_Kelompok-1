@@ -12,6 +12,7 @@ use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\Auth\PasswordResetController;
 use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
+use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
@@ -78,7 +79,7 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         });
     });
 
-    Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/password/change', [ChangePasswordController::class, 'edit'])->name('password.change');
     Route::put('/password/change', [ChangePasswordController::class, 'update'])->name('password.change.update');
