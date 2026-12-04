@@ -7,27 +7,25 @@
     @vite(['resources/css/landing.css', 'resources/js/landing.js'])
 </head>
 <body class="bg-gray-50 text-gray-800 antialiased">
-    {{-- Header --}}
-    <header class="sticky top-0 z-40 flex flex-wrap sm:justify-start sm:flex-nowrap w-full bg-white border-b border-gray-200 text-sm py-3">
-        <nav class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap basis-full items-center justify-between">
+    <header class="sticky top-0 z-40 flex w-full flex-wrap border-b border-gray-200 bg-white py-3 text-sm sm:flex-nowrap sm:justify-start">
+        <nav class="mx-auto flex w-full max-w-7xl basis-full flex-wrap items-center justify-between px-4 sm:px-6 lg:px-8">
             <a class="flex items-center gap-x-2 text-lg font-semibold text-gray-900 focus:outline-hidden" href="#beranda">
-                <span class="inline-flex justify-center items-center size-8 rounded-lg bg-blue-600 text-white text-sm font-bold">SI</span>
+                <span class="inline-flex size-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">SI</span>
                 <span>LMS Sistem Informasi</span>
             </a>
 
             <div class="flex items-center gap-x-3">
-                <div class="hidden sm:flex items-center gap-x-6 mr-3">
+                <div class="mr-3 hidden items-center gap-x-6 sm:flex">
                     <a class="font-medium text-gray-600 hover:text-blue-600" href="#event-seminar">Seminar &amp; Event</a>
                     <a class="font-medium text-gray-600 hover:text-blue-600" href="#pengumuman">Pengumuman</a>
                 </div>
 
                 @auth
-                    <a href="{{ route('dashboard') }}" class="py-2 px-3.5 inline-flex items-center text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+                    <a href="{{ route('dashboard') }}" class="inline-flex items-center rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700">
                         Dashboard
                     </a>
                 @else
-                    <a href="{{ route('login') }}"
-                        class="py-2 px-3.5 inline-flex items-center text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+                    <a href="{{ route('login') }}" class="inline-flex items-center rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700">
                         Login
                     </a>
                 @endauth
@@ -36,25 +34,23 @@
     </header>
 
     <main id="beranda">
-        {{-- Hero Section --}}
-        <section id="hero" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
-            <div class="bg-white border border-gray-200 rounded-2xl p-6 sm:p-10 shadow-2xs">
-                <span class="inline-flex items-center py-1 px-3 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
+        <section id="hero" class="mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6 lg:px-8">
+            <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs sm:p-10">
+                <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                     Program Studi Sistem Informasi
                 </span>
-                <h1 class="mt-4 text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight">
+                <h1 class="mt-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
                     Informasi Seminar, Event &amp; Pengumuman Prodi Sistem Informasi
                 </h1>
-                <p class="mt-3 text-base text-gray-600 max-w-2xl">
+                <p class="mt-3 max-w-2xl text-base text-gray-600">
                     Akses jadwal seminar, workshop, kegiatan prodi, dan pengumuman resmi. Silakan login untuk masuk ke dashboard pembelajaran.
                 </p>
                 <div class="mt-6 flex flex-wrap gap-3">
-                    <a href="#event-seminar" class="py-2.5 px-4 inline-flex items-center text-sm font-medium rounded-lg border border-gray-200 bg-white text-gray-800 hover:bg-gray-50">
+                    <a href="#event-seminar" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50">
                         Lihat Seminar &amp; Event
                     </a>
                     @guest
-                        <a href="{{ route('login') }}"
-                            class="py-2.5 px-4 inline-flex items-center text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+                        <a href="{{ route('login') }}" class="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
                             Login ke Dashboard
                         </a>
                     @endguest
@@ -62,63 +58,74 @@
             </div>
         </section>
 
-        {{-- Seminar & Event Prodi --}}
-        <section id="event-seminar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <section id="event-seminar" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <div class="mb-6">
                 <h2 class="text-2xl font-bold text-gray-900">Seminar &amp; Event Prodi</h2>
-                <p class="text-sm text-gray-600 mt-1">Agenda seminar, workshop, dan kegiatan Program Studi Sistem Informasi.</p>
+                <p class="mt-1 text-sm text-gray-600">Agenda seminar, workshop, dan kegiatan Program Studi Sistem Informasi.</p>
             </div>
 
-            @if($events->isNotEmpty())
-                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    @foreach($events as $event)
-                        <article class="flex flex-col bg-white border border-gray-200 rounded-xl p-5 shadow-2xs">
+            @if ($events->isNotEmpty())
+                <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($events as $event)
+                        <article class="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-2xs">
                             <div class="flex items-center justify-between gap-2 text-xs">
-                                <span class="py-1 px-2.5 rounded-md font-medium bg-blue-50 text-blue-700 uppercase">
-                                    {{ str_replace('_', ' ', $event->event_type ?? 'event') }}
+                                <span class="rounded-md bg-blue-50 px-2.5 py-1 font-medium uppercase text-blue-700">
+                                    {{ $event->eventTypeLabel() }}
                                 </span>
-                                <span class="text-gray-500">
-                                    {{ \Illuminate\Support\Carbon::parse($event->start_at)->translatedFormat('d M Y') }}
+                                <span class="text-right text-gray-500">
+                                    {{ $event->start_at->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y') }}
                                 </span>
                             </div>
                             <h3 class="mt-3 text-lg font-semibold text-gray-900">{{ $event->title }}</h3>
-                            <p class="mt-2 text-sm text-gray-600 line-clamp-3">{{ $event->description }}</p>
-                            <div class="mt-4 pt-3 border-t border-gray-100 text-xs text-gray-500 flex items-center justify-between">
-                                <span>{{ $event->location ?? 'Kampus / Online' }}</span>
-                                <span class="font-medium text-gray-700">{{ ucfirst($event->status ?? 'published') }}</span>
+                            <p class="mt-2 line-clamp-3 text-sm text-gray-600">{{ $event->description }}</p>
+                            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
+                                <span>
+                                    {{ $event->start_at->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('H:i') }}–{{ $event->end_at->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('H:i') }}
+                                    · {{ $event->location ?? 'Lokasi menyusul' }}
+                                </span>
+                                @if ($event->online_url)
+                                    <a href="{{ $event->online_url }}" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-700 hover:text-blue-800">
+                                        Tautan daring
+                                    </a>
+                                @endif
                             </div>
                         </article>
                     @endforeach
                 </div>
             @else
-                <div class="bg-white border border-dashed border-gray-300 rounded-xl p-8 text-center text-sm text-gray-500">
+                <div class="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
                     Belum ada seminar atau event prodi yang dipublikasikan.
                 </div>
             @endif
         </section>
 
-        {{-- Pengumuman Prodi --}}
-        <section id="pengumuman" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16">
+        <section id="pengumuman" class="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 lg:px-8">
             <div class="mb-6">
                 <h2 class="text-2xl font-bold text-gray-900">Pengumuman Prodi</h2>
-                <p class="text-sm text-gray-600 mt-1">Informasi terbaru lingkup Program Studi Sistem Informasi.</p>
+                <p class="mt-1 text-sm text-gray-600">Informasi terbaru lingkup Program Studi Sistem Informasi.</p>
             </div>
 
-            @if($announcements->isNotEmpty())
+            @if ($announcements->isNotEmpty())
                 <div class="space-y-4">
-                    @foreach($announcements as $item)
-                        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-2xs">
+                    @foreach ($announcements as $item)
+                        <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-2xs">
                             <div class="flex items-center justify-between gap-2 text-xs text-gray-500">
-                                <span class="font-medium text-blue-600">Pengumuman Prodi</span>
-                                <span>{{ $item->published_at ? \Illuminate\Support\Carbon::parse($item->published_at)->translatedFormat('d M Y') : '' }}</span>
+                                <span class="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-700">
+                                    {{ $item->category?->name ?? 'Pengumuman Prodi' }}
+                                </span>
+                                <span>{{ $item->published_at?->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y') }}</span>
                             </div>
-                            <h3 class="mt-1.5 text-base font-semibold text-gray-900">{{ $item->title }}</h3>
+                            <h3 class="mt-3 text-base font-semibold text-gray-900">{{ $item->title }}</h3>
                             <p class="mt-1.5 text-sm text-gray-600">{{ \Illuminate\Support\Str::limit(strip_tags($item->content), 220) }}</p>
-                        </div>
+                            <details class="mt-3 text-sm text-blue-700">
+                                <summary class="w-fit cursor-pointer font-medium">Baca selengkapnya</summary>
+                                <p class="mt-2 whitespace-pre-line text-gray-600">{{ $item->content }}</p>
+                            </details>
+                        </article>
                     @endforeach
                 </div>
             @else
-                <div class="bg-white border border-dashed border-gray-300 rounded-xl p-8 text-center text-sm text-gray-500">
+                <div class="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
                     Belum ada pengumuman prodi yang dipublikasikan.
                 </div>
             @endif
