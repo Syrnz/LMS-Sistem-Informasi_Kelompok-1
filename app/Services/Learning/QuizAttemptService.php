@@ -144,7 +144,6 @@ class QuizAttemptService
                 'question_order' => $questionOrder,
                 'option_orders' => $optionOrders,
             ]);
-
             $this->audit->log(
                 'quiz_attempt.started',
                 'academic',
@@ -250,7 +249,6 @@ class QuizAttemptService
                 ->where('quiz_question_id', $question->id)
                 ->lockForUpdate()
                 ->first();
-
             $old = $answer?->only(['quiz_option_id', 'answer_text']);
             $answer ??= new QuizAnswer([
                 'quiz_attempt_id' => $attempt->id,
@@ -266,7 +264,6 @@ class QuizAttemptService
                 'feedback' => null,
             ]);
             $answer->save();
-
             $this->audit->log(
                 'quiz_answer.saved',
                 'academic',
@@ -449,7 +446,6 @@ class QuizAttemptService
             'submitted_at' => CarbonImmutable::now('UTC'),
             'score' => $score,
         ]);
-
         $this->audit->log(
             $isExpired ? 'quiz_attempt.expired' : 'quiz_attempt.submitted',
             'academic',
