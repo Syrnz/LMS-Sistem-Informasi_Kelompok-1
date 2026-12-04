@@ -58,4 +58,9 @@ class CourseOffering extends Model
     {
         return $this->hasManyThrough(Assignment::class, CourseSection::class);
     }
+
+    public function quizzes(): HasManyThrough
+    {
+        return $this->hasManyThrough(Quiz::class, CourseSection::class);
+    }
 }

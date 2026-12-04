@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+<<<<<<< HEAD
 use Carbon\CarbonImmutable;
+=======
+>>>>>>> develop
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -27,10 +30,17 @@ class QuizAttempt extends Model
     protected function casts(): array
     {
         return [
+<<<<<<< HEAD
             'attempt_number' => 'integer',
             'started_at' => 'datetime',
             'submitted_at' => 'datetime',
             'score' => 'decimal:2',
+=======
+            'started_at' => 'immutable_datetime',
+            'submitted_at' => 'immutable_datetime',
+            'score' => 'decimal:2',
+            'attempt_number' => 'integer',
+>>>>>>> develop
             'question_order' => 'array',
             'option_orders' => 'array',
         ];
@@ -50,6 +60,7 @@ class QuizAttempt extends Model
     {
         return $this->hasMany(QuizAnswer::class, 'quiz_attempt_id');
     }
+<<<<<<< HEAD
 
     /** Batas waktu pengerjaan: min(started_at + durasi, close_at). */
     public function deadline(): CarbonImmutable
@@ -96,4 +107,6 @@ class QuizAttempt extends Model
     {
         return $this->resultsVisible($now);
     }
+=======
+>>>>>>> develop
 }

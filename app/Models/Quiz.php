@@ -12,9 +12,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'course_section_id',
     'title',
     'description',
+<<<<<<< HEAD
     'duration_minutes',
     'open_at',
     'close_at',
+=======
+    'open_at',
+    'close_at',
+    'duration_minutes',
+>>>>>>> develop
     'max_attempts',
     'shuffle_questions',
     'shuffle_options',
@@ -28,6 +34,7 @@ class Quiz extends Model
 
     public const STATUSES = ['draft', 'published', 'closed'];
 
+<<<<<<< HEAD
     public const RESULT_VISIBILITIES = ['never', 'after_submit', 'after_close'];
 
     protected function casts(): array
@@ -40,6 +47,17 @@ class Quiz extends Model
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
             'result_visibility' => 'string',
+=======
+    protected function casts(): array
+    {
+        return [
+            'open_at' => 'immutable_datetime',
+            'close_at' => 'immutable_datetime',
+            'duration_minutes' => 'integer',
+            'max_attempts' => 'integer',
+            'shuffle_questions' => 'boolean',
+            'shuffle_options' => 'boolean',
+>>>>>>> develop
         ];
     }
 
