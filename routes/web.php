@@ -17,6 +17,7 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\QuizAttemptController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
@@ -54,6 +55,12 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
         Route::get('/', [MyClassController::class, 'index'])->name('index');
         Route::get('/{course_offering}/kuis', [QuizController::class, 'classIndex'])->name('quizzes.index');
+        Route::get('/{course_offering}/kuis/{quiz}', [QuizAttemptController::class, 'info'])
+            ->middleware('role:mahasiswa')->name('quizzes.show');
+        Route::post('/{course_offering}/kuis/{quiz}/mulai', [QuizAttemptController::class, 'start'])
+            ->middleware('role:mahasiswa')->name('quizzes.attempts.start');
+        Route::get('/{course_offering}/kuis/{quiz}/kerjakan/{quiz_attempt}', [QuizAttemptController::class, 'show'])
+            ->middleware('role:mahasiswa')->name('quizzes.attempts.show');
         Route::post('/{course_offering}/kuis', [QuizController::class, 'store'])->middleware('role:dosen')->name('quizzes.store');
         Route::put('/{course_offering}/kuis/{quiz}', [QuizController::class, 'update'])->middleware('role:dosen')->name('quizzes.update');
         Route::delete('/{course_offering}/kuis/{quiz}', [QuizController::class, 'destroy'])->middleware('role:dosen')->name('quizzes.destroy');

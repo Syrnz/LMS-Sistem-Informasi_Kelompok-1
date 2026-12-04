@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\MyAttendanceController;
 use App\Http\Controllers\Api\V1\OfferingLecturerController;
 use App\Http\Controllers\Api\V1\OfferingScheduleController;
+use App\Http\Controllers\Api\V1\QuizAttemptController;
 use App\Http\Controllers\Api\V1\QuizController;
 use App\Http\Controllers\Api\V1\QuizQuestionController;
 use App\Http\Controllers\Api\V1\SemesterController;
@@ -81,6 +82,17 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         ->name('quiz-questions.update');
     Route::delete('quiz-questions/{quiz_question}', [QuizQuestionController::class, 'destroy'])
         ->name('quiz-questions.destroy');
+
+    Route::middleware('role:mahasiswa')->group(function () {
+        Route::post('quizzes/{quiz}/attempts', [QuizAttemptController::class, 'start'])
+            ->name('quizzes.attempts.store');
+        Route::get('quiz-attempts/{quiz_attempt}', [QuizAttemptController::class, 'show'])
+            ->name('quiz-attempts.show');
+        Route::put('quiz-attempts/{quiz_attempt}/answers', [QuizAttemptController::class, 'saveAnswer'])
+            ->name('quiz-attempts.answers.update');
+        Route::post('quiz-attempts/{quiz_attempt}/submit', [QuizAttemptController::class, 'submit'])
+            ->name('quiz-attempts.submit');
+    });
 
     Route::middleware('can:manage academic data')->group(function () {
         Route::apiResource('academic-years', AcademicYearController::class)

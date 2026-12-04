@@ -27,7 +27,9 @@
                             </span>
                         </div>
                         <div class="mt-3 flex flex-wrap gap-3">
-                            @if (! $isStudent)
+                            @if ($isStudent)
+                                <a href="{{ route('my-classes.quizzes.show', [$offering, $quiz]) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Lihat informasi dan kerjakan</a>
+                            @else
                                 <a href="{{ route('my-classes.quizzes.index', $offering) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Kelola kuis</a>
                             @endif
                             <a href="{{ route('my-classes.show', $offering) }}" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Buka kelas</a>
