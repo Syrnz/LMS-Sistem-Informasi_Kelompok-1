@@ -8,6 +8,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('lms:expire-quiz-attempts')
-    ->everyMinute()
-    ->withoutOverlapping(2);
+Schedule::command('lms:quiz-finalize-expired')->everyMinute()->withoutOverlapping();

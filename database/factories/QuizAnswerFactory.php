@@ -15,8 +15,6 @@ use RuntimeException;
 class QuizAnswerFactory extends Factory
 {
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -24,10 +22,21 @@ class QuizAnswerFactory extends Factory
         return [
             'quiz_attempt_id' => fn () => QuizAttempt::query()->value('id')
                 ?? throw new RuntimeException('Buat attempt kuis sebelum membuat jawaban melalui factory.'),
-            'quiz_question_id' => fn () => QuizQuestion::query()->value('id')
-                ?? throw new RuntimeException('Buat soal kuis sebelum membuat jawaban melalui factory.'),
-            'quiz_option_id' => null,
-            'answer_text' => fake()->sentence(),
+            'quiz_question_id' => function (array $attributes) {
+                $attempt = QuizAttempt::query()->find($attributes['quiz_attempt_id'] ?? null)
+                    ?? throw new RuntimeException('Attempt kuis untuk jawaban tidak ditemukan.');
+
+                return $attempt->quiz()->firstOrFail()->questions()->value('id')
+                    ?? throw new RuntimeException('Buat soal pada kuis attempt sebelum membuat jawaban.');
+            },
+            'quiz_option_id' => function (array $attributes) {
+                $question = QuizQuestion::query()->find($attributes['quiz_question_id'] ?? null);
+
+                return $question !== null && $question->question_type !== 'essay'
+                    ? $question->options()->value('id')
+                    : null;
+            },
+            'answer_text' => null,
             'is_correct' => null,
             'score' => null,
             'graded_by' => null,

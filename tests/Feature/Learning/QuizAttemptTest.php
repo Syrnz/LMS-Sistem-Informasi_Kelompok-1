@@ -4,6 +4,8 @@ use App\Models\Course;
 use App\Models\CourseOffering;
 use App\Models\CourseSection;
 use App\Models\Enrollment;
+use App\Models\MediaFile;
+use App\Models\OfferingLecturer;
 use App\Models\Quiz;
 use App\Models\QuizAnswer;
 use App\Models\QuizAttempt;
@@ -12,7 +14,8 @@ use App\Models\QuizQuestion;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -20,12 +23,19 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     config(['sanctum.stateful' => ['localhost:8000']]);
     $this->withoutVite();
+    Storage::fake('supabase');
 });
 
-/**
- * @return array{offering: CourseOffering, quiz: Quiz, student: User, section: CourseSection}
- */
-function quizAttemptTestFixture(array $quizOverrides = []): array
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+function asQuizAcademic(User $user)
+{
+    return test()->actingAs($user, 'sanctum')->withHeaders(statefulHeaders());
+}
+
+function quizAttemptOffering(string $status = 'active'): CourseOffering
 {
     static $sequence = 0;
     $sequence++;
@@ -33,35 +43,53 @@ function quizAttemptTestFixture(array $quizOverrides = []): array
     $semester = semesterFixture($year);
     $course = Course::create([
         'study_program_id' => studyProgram()->id,
-        'code' => 'AT'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
+        'code' => 'QA'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
         'name' => 'Kelas Attempt '.$sequence,
         'credits' => 3,
     ]);
-    $offering = CourseOffering::create([
+
+    return CourseOffering::create([
         'course_id' => $course->id,
         'semester_id' => $semester->id,
         'class_code' => 'A',
         'capacity' => 30,
         'delivery_mode' => 'offline',
-        'status' => 'active',
+        'status' => $status,
     ]);
+}
+
+function quizAttemptEnroll(User $student, CourseOffering $offering, string $status = 'active'): Enrollment
+{
+    return Enrollment::create([
+        'course_offering_id' => $offering->id,
+        'student_id' => $student->student->id,
+        'status' => $status,
+    ]);
+}
+
+function quizAttemptStudent(CourseOffering $offering, string $nim, string $status = 'active'): User
+{
+    $student = makeStudentUser($nim);
+    $student->assignRole('mahasiswa');
+    quizAttemptEnroll($student, $offering, $status);
+
+    return $student;
+}
+
+/** @param array<string, mixed> $overrides */
+function quizAttemptQuiz(CourseOffering $offering, array $overrides = []): Quiz
+{
     $section = CourseSection::create([
         'course_offering_id' => $offering->id,
         'title' => 'Bagian Kuis',
         'position' => 1,
         'is_published' => true,
     ]);
-    $student = makeStudentUser('231422'.str_pad((string) $sequence, 6, '0', STR_PAD_LEFT));
-    $student->assignRole('mahasiswa');
-    Enrollment::create([
-        'course_offering_id' => $offering->id,
-        'student_id' => $student->student->id,
-        'status' => 'active',
-    ]);
-    $quiz = Quiz::create(array_replace([
+
+    return Quiz::create(array_replace([
         'course_section_id' => $section->id,
-        'title' => 'Kuis Attempt',
-        'description' => 'Petunjuk pengerjaan',
+        'title' => 'Kuis Uji',
+        'description' => 'Kerjakan dengan teliti.',
         'duration_minutes' => 30,
         'open_at' => null,
         'close_at' => null,
@@ -70,285 +98,497 @@ function quizAttemptTestFixture(array $quizOverrides = []): array
         'shuffle_options' => false,
         'result_visibility' => 'after_close',
         'status' => 'published',
-        'created_by' => $student->id,
-    ], $quizOverrides));
-
-    return compact('offering', 'quiz', 'student', 'section');
+        'created_by' => User::factory()->create()->id,
+    ], $overrides));
 }
 
-/**
- * @return array{question: QuizQuestion, correct: QuizOption, incorrect: QuizOption}
- */
-function quizAttemptTestQuestion(Quiz $quiz, string $text, float $points = 5): array
+/** @return array{0: QuizQuestion, 1: QuizOption, 2: QuizOption} */
+function quizAttemptMultipleChoice(Quiz $quiz, float $points = 2, int $position = 1): array
 {
-    $question = $quiz->questions()->create([
-        'question_text' => $text,
+    $question = QuizQuestion::create([
+        'quiz_id' => $quiz->id,
+        'question_text' => 'Soal pilihan ganda '.$position,
         'question_type' => 'multiple_choice',
         'points' => $points,
-        'position' => ((int) $quiz->questions()->max('position')) + 1,
+        'position' => $position,
     ]);
-    $correct = $question->options()->create([
-        'option_text' => 'Jawaban benar '.$text,
+    $correct = QuizOption::create([
+        'quiz_question_id' => $question->id,
+        'option_text' => 'Empat',
         'is_correct' => true,
         'position' => 1,
     ]);
-    $incorrect = $question->options()->create([
-        'option_text' => 'Jawaban salah '.$text,
+    $wrong = QuizOption::create([
+        'quiz_question_id' => $question->id,
+        'option_text' => 'Lima',
         'is_correct' => false,
         'position' => 2,
     ]);
 
-    return compact('question', 'correct', 'incorrect');
+    return [$question, $correct, $wrong];
 }
 
-it('creates an attempt once and resumes it with the saved question and option order', function () {
-    $fixture = quizAttemptTestFixture([
-        'shuffle_questions' => true,
-        'shuffle_options' => true,
+function quizAttemptEssay(Quiz $quiz, float $points = 5, int $position = 1): QuizQuestion
+{
+    return QuizQuestion::create([
+        'quiz_id' => $quiz->id,
+        'question_text' => 'Jelaskan jawaban Anda.',
+        'question_type' => 'essay',
+        'points' => $points,
+        'position' => $position,
     ]);
-    $first = quizAttemptTestQuestion($fixture['quiz'], 'Soal pertama');
-    $second = quizAttemptTestQuestion($fixture['quiz'], 'Soal kedua');
-    $url = "/api/v1/quizzes/{$fixture['quiz']->id}/attempts";
+}
 
-    $started = asAcademic($fixture['student'])->postJson($url)
-        ->assertCreated();
-    $attemptId = $started->json('data.id');
-    $savedOrder = QuizAttempt::findOrFail($attemptId);
+it('starts a quiz attempt and resumes the same attempt instead of duplicating it', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering);
+    [$question, $correct] = quizAttemptMultipleChoice($quiz);
+    $student = quizAttemptStudent($offering, '241411100001');
 
-    expect($savedOrder->question_order)->toHaveCount(2)
-        ->and($savedOrder->option_orders)->toHaveCount(2)
-        ->and(array_values($savedOrder->question_order))->toContain($first['question']->id, $second['question']->id);
-    expect($started->getContent())->not->toContain('"is_correct"');
+    $start = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()
+        ->assertJsonPath('data.status', 'in_progress')
+        ->assertJsonPath('data.attempt_number', 1)
+        ->assertJsonPath('data.questions.0.id', $question->id);
+    $attemptId = $start->json('data.id');
 
-    $resumed = asAcademic($fixture['student'])->postJson($url)
+    expect($attemptId)->toBeString()
+        ->and(QuizAttempt::where('quiz_id', $quiz->id)->count())->toBe(1);
+
+    $attempt = QuizAttempt::findOrFail($attemptId);
+    expect($attempt->question_order)->toBe([$question->id])
+        ->and($attempt->option_orders)->toHaveKey($question->id);
+
+    asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
         ->assertOk()
         ->assertJsonPath('data.id', $attemptId);
 
-    expect($resumed->json('data.quiz.questions'))->toHaveCount(2)
-        ->and(array_column($resumed->json('data.quiz.questions'), 'id'))->toBe($savedOrder->question_order);
+    expect(QuizAttempt::where('quiz_id', $quiz->id)->count())->toBe(1);
 });
 
-it('rejects a new attempt after the maximum attempts have been used', function () {
-    $fixture = quizAttemptTestFixture(['max_attempts' => 1]);
-    quizAttemptTestQuestion($fixture['quiz'], 'Percobaan tunggal');
-    $url = "/api/v1/quizzes/{$fixture['quiz']->id}/attempts";
+it('enforces the attempt limit and the quiz window with inclusive boundaries', function () {
+    $offering = quizAttemptOffering();
+    $limited = quizAttemptQuiz($offering, ['max_attempts' => 1]);
+    quizAttemptMultipleChoice($limited);
+    $student = quizAttemptStudent($offering, '241411100002');
 
-    $attempt = asAcademic($fixture['student'])->postJson($url)->assertCreated();
-    asAcademic($fixture['student'])->postJson("/api/v1/quiz-attempts/{$attempt->json('data.id')}/submit")
+    $attemptId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$limited->id}/attempts")
+        ->assertCreated()->json('data.id');
+    asQuizAcademic($student)->postJson("/api/v1/quiz-attempts/{$attemptId}/submit")
         ->assertOk()->assertJsonPath('data.status', 'graded');
+    asQuizAcademic($student)->postJson("/api/v1/quizzes/{$limited->id}/attempts")
+        ->assertUnprocessable()->assertJsonValidationErrors('quiz');
 
-    asAcademic($fixture['student'])->postJson($url)
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('quiz');
-
-    expect(QuizAttempt::where('quiz_id', $fixture['quiz']->id)->count())->toBe(1);
-});
-
-it('autosaves an answer and rejects an option that belongs to a different question', function () {
-    $fixture = quizAttemptTestFixture();
-    $first = quizAttemptTestQuestion($fixture['quiz'], 'Soal A');
-    $second = quizAttemptTestQuestion($fixture['quiz'], 'Soal B');
-    $attempt = asAcademic($fixture['student'])
-        ->postJson("/api/v1/quizzes/{$fixture['quiz']->id}/attempts")
-        ->assertCreated();
-    $attemptId = $attempt->json('data.id');
-    $url = "/api/v1/quiz-attempts/{$attemptId}/answers";
-
-    asAcademic($fixture['student'])->putJson($url, [
-        'quiz_question_id' => $first['question']->id,
-        'quiz_option_id' => $first['correct']->id,
-    ])->assertOk()->assertJsonPath('data.saved', true);
-
-    asAcademic($fixture['student'])->putJson($url, [
-        'quiz_question_id' => $first['question']->id,
-        'quiz_option_id' => $second['correct']->id,
-    ])->assertUnprocessable()->assertJsonValidationErrors('quiz_option_id');
-
-    expect(QuizAnswer::where('quiz_attempt_id', $attemptId)->count())->toBe(1)
-        ->and(QuizAnswer::where('quiz_attempt_id', $attemptId)->value('quiz_option_id'))->toBe($first['correct']->id);
-});
-
-it('awards full points for correct answers and zero for incorrect or unanswered questions', function () {
-    $fixture = quizAttemptTestFixture();
-    $correctQuestion = quizAttemptTestQuestion($fixture['quiz'], 'Benar', 5);
-    $incorrectQuestion = quizAttemptTestQuestion($fixture['quiz'], 'Salah', 3);
-    $emptyQuestion = quizAttemptTestQuestion($fixture['quiz'], 'Kosong', 2);
-    $attempt = asAcademic($fixture['student'])
-        ->postJson("/api/v1/quizzes/{$fixture['quiz']->id}/attempts")
-        ->assertCreated();
-    $attemptId = $attempt->json('data.id');
-
-    foreach ([
-        [$correctQuestion, $correctQuestion['correct']],
-        [$incorrectQuestion, $incorrectQuestion['incorrect']],
-    ] as [$questionData, $option]) {
-        asAcademic($fixture['student'])->putJson("/api/v1/quiz-attempts/{$attemptId}/answers", [
-            'quiz_question_id' => $questionData['question']->id,
-            'quiz_option_id' => $option->id,
-        ])->assertOk();
-    }
-
-    $submitted = asAcademic($fixture['student'])
-        ->postJson("/api/v1/quiz-attempts/{$attemptId}/submit")
-        ->assertOk()
-        ->assertJsonPath('data.status', 'graded')
-        ->assertJsonPath('data.score', 5);
-
-    expect(QuizAnswer::where('quiz_attempt_id', $attemptId)->where('quiz_question_id', $correctQuestion['question']->id)->value('score'))->toBe('5.00')
-        ->and(QuizAnswer::where('quiz_attempt_id', $attemptId)->where('quiz_question_id', $incorrectQuestion['question']->id)->value('score'))->toBe('0.00')
-        ->and(QuizAnswer::where('quiz_attempt_id', $attemptId)->where('quiz_question_id', $emptyQuestion['question']->id)->value('score'))->toBe('0.00');
-    expect($submitted->getContent())->not->toContain('"is_correct"');
-});
-
-it('leaves the total score pending when an attempt contains an essay', function () {
-    $fixture = quizAttemptTestFixture();
-    $objective = quizAttemptTestQuestion($fixture['quiz'], 'Objektif', 4);
-    $essay = $fixture['quiz']->questions()->create([
-        'question_text' => 'Jelaskan konsepnya.',
-        'question_type' => 'essay',
-        'points' => 10,
-        'position' => 2,
+    Carbon::setTestNow(Carbon::parse('2026-01-01 10:00:00', 'UTC'));
+    $windowed = quizAttemptQuiz($offering, [
+        'open_at' => '2026-01-01 10:00:00',
+        'close_at' => '2026-01-01 10:30:00',
+        'duration_minutes' => 30,
     ]);
-    $attempt = asAcademic($fixture['student'])
-        ->postJson("/api/v1/quizzes/{$fixture['quiz']->id}/attempts")
-        ->assertCreated();
-    $attemptId = $attempt->json('data.id');
-    asAcademic($fixture['student'])->putJson("/api/v1/quiz-attempts/{$attemptId}/answers", [
-        'quiz_question_id' => $essay->id,
-        'answer_text' => 'Jawaban esai mahasiswa.',
+    quizAttemptMultipleChoice($windowed);
+    $other = quizAttemptStudent($offering, '241411100003');
+
+    $windowAttempt = asQuizAcademic($other)->postJson("/api/v1/quizzes/{$windowed->id}/attempts")
+        ->assertCreated()->json('data.id');
+
+    Carbon::setTestNow(Carbon::parse('2026-01-01 10:30:00', 'UTC'));
+    asQuizAcademic($other)->putJson("/api/v1/quiz-attempts/{$windowAttempt}/answers/{$windowed->questions()->first()->id}", [
+        'quiz_option_id' => $windowed->questions()->first()->options()->where('is_correct', true)->value('id'),
     ])->assertOk();
 
-    $submitted = asAcademic($fixture['student'])->postJson("/api/v1/quiz-attempts/{$attemptId}/submit")
-        ->assertOk()
-        ->assertJsonPath('data.status', 'submitted')
-        ->assertJsonPath('data.score', null)
-        ->assertJsonPath('data.score_status', 'menunggu_penilaian');
-
-    expect(QuizAnswer::where('quiz_attempt_id', $attemptId)->where('quiz_question_id', $objective['question']->id)->value('score'))->toBe('0.00');
-    expect($submitted->getContent())->not->toContain('"is_correct"');
-});
-
-it('expires an attempt when its duration deadline is reached on access', function () {
-    $this->travelTo('2031-02-01 10:00:00');
-    $fixture = quizAttemptTestFixture(['duration_minutes' => 1]);
-    quizAttemptTestQuestion($fixture['quiz'], 'Waktu');
-    $attempt = asAcademic($fixture['student'])
-        ->postJson("/api/v1/quizzes/{$fixture['quiz']->id}/attempts")
-        ->assertCreated();
-    $attemptId = $attempt->json('data.id');
-
-    $this->travel(1)->minute();
-    asAcademic($fixture['student'])->getJson("/api/v1/quiz-attempts/{$attemptId}")
-        ->assertOk()
-        ->assertJsonPath('data.status', 'expired')
-        ->assertJsonPath('data.score', 0);
-
-    expect(QuizAttempt::findOrFail($attemptId)->status)->toBe('expired');
-});
-
-it('expires an attempt at close_at and rejects a late answer', function () {
-    $this->travelTo('2031-02-01 10:00:00');
-    $fixture = quizAttemptTestFixture([
-        'duration_minutes' => 30,
-        'close_at' => now()->addMinute(),
+    Carbon::setTestNow(Carbon::parse('2026-01-01 10:30:01', 'UTC'));
+    $late = quizAttemptQuiz($offering, [
+        'open_at' => null,
+        'close_at' => '2026-01-01 10:30:00',
     ]);
-    $question = quizAttemptTestQuestion($fixture['quiz'], 'Batas akhir');
-    $attempt = asAcademic($fixture['student'])
-        ->postJson("/api/v1/quizzes/{$fixture['quiz']->id}/attempts")
-        ->assertCreated();
-    $attemptId = $attempt->json('data.id');
+    quizAttemptMultipleChoice($late);
+    $lateStudent = quizAttemptStudent($offering, '241411100004');
+    asQuizAcademic($lateStudent)->postJson("/api/v1/quizzes/{$late->id}/attempts")
+        ->assertUnprocessable()->assertJsonValidationErrors('quiz');
 
-    $this->travel(1)->minute();
-    asAcademic($fixture['student'])->putJson("/api/v1/quiz-attempts/{$attemptId}/answers", [
-        'quiz_question_id' => $question['question']->id,
-        'quiz_option_id' => $question['correct']->id,
+    Carbon::setTestNow(Carbon::parse('2026-01-01 09:59:59', 'UTC'));
+    $future = quizAttemptQuiz($offering, ['open_at' => '2026-01-01 10:00:00']);
+    quizAttemptMultipleChoice($future);
+    asQuizAcademic($lateStudent)->postJson("/api/v1/quizzes/{$future->id}/attempts")
+        ->assertUnprocessable()->assertJsonValidationErrors('quiz');
+});
+
+it('autosaves answers and rejects foreign questions, foreign options, and expired attempts', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering);
+    [$question, $correct] = quizAttemptMultipleChoice($quiz);
+    $otherQuiz = quizAttemptQuiz($offering);
+    [$otherQuestion, $otherCorrect] = quizAttemptMultipleChoice($otherQuiz);
+    $student = quizAttemptStudent($offering, '241411100005');
+
+    $attemptId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$question->id}", [
+        'quiz_option_id' => $correct->id,
+    ])->assertOk()->assertJsonPath('data.quiz_option_id', $correct->id);
+
+    expect(QuizAnswer::where('quiz_attempt_id', $attemptId)->where('quiz_question_id', $question->id)->value('quiz_option_id'))
+        ->toBe($correct->id);
+
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$question->id}", [
+        'quiz_option_id' => $otherCorrect->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors('quiz_option_id');
+
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$otherQuestion->id}", [
+        'quiz_option_id' => $otherCorrect->id,
+    ])->assertNotFound();
+
+    asQuizAcademic($student)->getJson("/api/v1/quiz-attempts/{$attemptId}")
+        ->assertOk()->assertJsonMissingPath('data.questions.0.options.0.is_correct');
+
+    $attempt = QuizAttempt::findOrFail($attemptId);
+    $attempt->update(['started_at' => now()->subMinutes(31)]);
+
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$question->id}", [
+        'answer_text' => 'Terlambat',
     ])->assertUnprocessable()->assertJsonValidationErrors('attempt');
 
-    expect(QuizAttempt::findOrFail($attemptId)->status)->toBe('expired')
-        ->and(QuizAnswer::where('quiz_attempt_id', $attemptId)->where('quiz_question_id', $question['question']->id)->value('score'))->toBe('0.00');
-});
-
-it('expires overdue attempts through the scheduled artisan command', function () {
-    $this->travelTo('2031-02-01 10:00:00');
-    $fixture = quizAttemptTestFixture(['duration_minutes' => 1]);
-    $question = quizAttemptTestQuestion($fixture['quiz'], 'Command');
-    $attempt = QuizAttempt::create([
-        'quiz_id' => $fixture['quiz']->id,
-        'student_id' => $fixture['student']->student->id,
-        'attempt_number' => 1,
-        'started_at' => now()->subMinutes(2),
-        'status' => 'in_progress',
-        'question_order' => [$question['question']->id],
-        'option_orders' => [$question['question']->id => [$question['correct']->id, $question['incorrect']->id]],
-    ]);
-
-    $this->artisan('lms:expire-quiz-attempts')->assertSuccessful();
-
     expect($attempt->fresh()->status)->toBe('expired')
-        ->and($attempt->fresh()->score)->toBe('0.00')
-        ->and(DB::table('audit_logs')->where('action', 'quiz_attempt.expired')->where('entity_id', $attempt->id)->exists())->toBeTrue();
+        ->and($attempt->fresh()->submitted_at)->not->toBeNull();
 });
 
-it('returns 403 when another student accesses an attempt', function () {
-    $fixture = quizAttemptTestFixture();
-    $attempt = QuizAttempt::create([
-        'quiz_id' => $fixture['quiz']->id,
-        'student_id' => $fixture['student']->student->id,
-        'attempt_number' => 1,
-        'started_at' => now(),
-        'status' => 'in_progress',
-        'question_order' => [],
-        'option_orders' => [],
-    ]);
-    $otherStudent = makeStudentUser('231499999999');
-    $otherStudent->assignRole('mahasiswa');
-    $otherStudentToken = $otherStudent->createToken('quiz-attempt-other')->plainTextToken;
+it('grades objective answers without negative scores and leaves essays for manual grading', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering);
+    [$first, $firstCorrect] = quizAttemptMultipleChoice($quiz, 2, 1);
+    [$second, , $secondWrong] = quizAttemptMultipleChoice($quiz, 3, 2);
+    $student = quizAttemptStudent($offering, '241411100006');
 
-    $this->withToken($otherStudentToken)->getJson("/api/v1/quiz-attempts/{$attempt->id}")
+    $attemptId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$first->id}", [
+        'quiz_option_id' => $firstCorrect->id,
+    ])->assertOk();
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$second->id}", [
+        'quiz_option_id' => $secondWrong->id,
+    ])->assertOk();
+
+    asQuizAcademic($student)->postJson("/api/v1/quiz-attempts/{$attemptId}/submit")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'graded');
+
+    $attempt = QuizAttempt::findOrFail($attemptId);
+    expect((float) $attempt->score)->toBe(2.0)
+        ->and($attempt->answers()->where('quiz_question_id', $first->id)->value('is_correct'))->toBeTrue()
+        ->and((float) $attempt->answers()->where('quiz_question_id', $second->id)->value('score'))->toBe(0.0);
+
+    $essayQuiz = quizAttemptQuiz($offering);
+    [$essayQuestion] = [quizAttemptEssay($essayQuiz)];
+    $essayStudent = quizAttemptStudent($offering, '241411100007');
+    $essayAttemptId = asQuizAcademic($essayStudent)->postJson("/api/v1/quizzes/{$essayQuiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+    asQuizAcademic($essayStudent)->putJson("/api/v1/quiz-attempts/{$essayAttemptId}/answers/{$essayQuestion->id}", [
+        'answer_text' => 'Jawaban esai saya.',
+    ])->assertOk();
+
+    asQuizAcademic($essayStudent)->postJson("/api/v1/quiz-attempts/{$essayAttemptId}/submit")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'submitted');
+
+    $essayAttempt = QuizAttempt::findOrFail($essayAttemptId);
+    $essayAnswer = QuizAnswer::where('quiz_attempt_id', $essayAttemptId)->firstOrFail();
+    expect($essayAttempt->score)->toBeNull()
+        ->and($essayAnswer->answer_text)->toBe('Jawaban esai saya.')
+        ->and($essayAnswer->is_correct)->toBeNull()
+        ->and($essayAnswer->score)->toBeNull();
+});
+
+it('finalizes expired attempts lazily and through the scheduled command idempotently', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering);
+    [$question, $correct] = quizAttemptMultipleChoice($quiz);
+    $student = quizAttemptStudent($offering, '241411100008');
+
+    $lazyId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$lazyId}/answers/{$question->id}", [
+        'quiz_option_id' => $correct->id,
+    ])->assertOk();
+    QuizAttempt::whereKey($lazyId)->update(['started_at' => now()->subMinutes(31)]);
+
+    asQuizAcademic($student)->getJson("/api/v1/quiz-attempts/{$lazyId}")
+        ->assertOk()->assertJsonPath('data.status', 'expired');
+
+    $lazy = QuizAttempt::findOrFail($lazyId);
+    expect($lazy->status)->toBe('expired')
+        ->and((float) $lazy->score)->toBe(2.0);
+
+    $scheduledQuiz = quizAttemptQuiz($offering, ['max_attempts' => 1]);
+    quizAttemptMultipleChoice($scheduledQuiz);
+    $scheduledStudent = quizAttemptStudent($offering, '241411100009');
+    $scheduledId = asQuizAcademic($scheduledStudent)->postJson("/api/v1/quizzes/{$scheduledQuiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+    QuizAttempt::whereKey($scheduledId)->update(['started_at' => now()->subMinutes(31)]);
+
+    $this->artisan('lms:quiz-finalize-expired')->assertExitCode(0);
+    $firstSubmittedAt = QuizAttempt::findOrFail($scheduledId)->submitted_at;
+    expect(QuizAttempt::findOrFail($scheduledId)->status)->toBe('expired');
+
+    $this->artisan('lms:quiz-finalize-expired')->assertExitCode(0);
+    expect(QuizAttempt::findOrFail($scheduledId)->submitted_at->equalTo($firstSubmittedAt))->toBeTrue();
+});
+
+it('shuffles question and option order per attempt and keeps the order stable when resumed', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering, [
+        'shuffle_questions' => true,
+        'shuffle_options' => true,
+    ]);
+
+    $questions = [];
+    foreach (range(1, 4) as $position) {
+        [$question, $first, $second] = quizAttemptMultipleChoice($quiz, 1, $position);
+        QuizOption::create([
+            'quiz_question_id' => $question->id,
+            'option_text' => 'Opsi tambahan '.$position,
+            'is_correct' => false,
+            'position' => 3,
+        ]);
+        $questions[$question->id] = collect([$first->id, $second->id])->push(
+            QuizOption::where('quiz_question_id', $question->id)->where('position', 3)->value('id'),
+        )->all();
+    }
+
+    $student = quizAttemptStudent($offering, '241411100010');
+    $response = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated();
+    $attemptId = $response->json('data.id');
+
+    $attempt = QuizAttempt::findOrFail($attemptId);
+    expect($attempt->question_order)->toHaveCount(4)
+        ->and(collect($attempt->question_order)->sort()->values()->all())
+        ->toBe(collect(array_keys($questions))->sort()->values()->all())
+        ->and(array_keys($attempt->option_orders))->toHaveCount(4);
+
+    foreach ($attempt->question_order as $questionId) {
+        expect($attempt->option_orders[$questionId])->toHaveCount(3)
+            ->and(collect($attempt->option_orders[$questionId])->sort()->values()->all())
+            ->toBe(collect($questions[$questionId])->sort()->values()->all());
+    }
+
+    asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertOk()
+        ->assertJsonPath('data.id', $attemptId);
+
+    expect(QuizAttempt::findOrFail($attemptId)->question_order)->toBe($attempt->question_order);
+});
+
+it('never exposes answer keys in the api or web pages before results are visible', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering);
+    [$question] = quizAttemptMultipleChoice($quiz);
+    $student = quizAttemptStudent($offering, '241411100011');
+
+    $attemptId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+
+    asQuizAcademic($student)->getJson("/api/v1/quiz-attempts/{$attemptId}")
+        ->assertOk()
+        ->assertJsonMissingPath('data.questions.0.options.0.is_correct')
+        ->assertJsonPath('data.questions.0.answer', null);
+
+    $this->actingAs($student)
+        ->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/kerjakan/{$attemptId}")
+        ->assertOk()
+        ->assertDontSee('is_correct')
+        ->assertDontSee('Jawaban benar');
+
+    asQuizAcademic($student)->postJson("/api/v1/quiz-attempts/{$attemptId}/submit")
+        ->assertOk()->assertJsonPath('data.status', 'graded');
+
+    $this->actingAs($student)
+        ->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/hasil/{$attemptId}")
+        ->assertOk()
+        ->assertDontSee('Tinjauan jawaban')
+        ->assertDontSee('Jawaban benar');
+});
+
+it('shows the review with answer keys after the quiz is closed when configured', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering, ['result_visibility' => 'after_submit']);
+    [$question, $correct] = quizAttemptMultipleChoice($quiz);
+    $student = quizAttemptStudent($offering, '241411100012');
+
+    $attemptId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+    asQuizAcademic($student)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$question->id}", [
+        'quiz_option_id' => $correct->id,
+    ])->assertOk();
+    asQuizAcademic($student)->postJson("/api/v1/quiz-attempts/{$attemptId}/submit")->assertOk();
+
+    $this->actingAs($student)
+        ->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/hasil/{$attemptId}")
+        ->assertOk()
+        ->assertSee('Tinjauan jawaban')
+        ->assertSee('Jawaban benar');
+
+    asQuizAcademic($student)->getJson("/api/v1/quiz-attempts/{$attemptId}")
+        ->assertOk()
+        ->assertJsonPath('data.results_visible', true)
+        ->assertJsonPath('data.questions.0.options.0.is_correct', true);
+});
+
+it('prevents students from reading or changing attempts that are not theirs or belong to another quiz', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering);
+    [$question, $correct] = quizAttemptMultipleChoice($quiz);
+    $student = quizAttemptStudent($offering, '241411100013');
+    $other = quizAttemptStudent($offering, '241411100014');
+
+    $attemptId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+
+    asQuizAcademic($other)->getJson("/api/v1/quiz-attempts/{$attemptId}")->assertForbidden();
+    asQuizAcademic($other)->putJson("/api/v1/quiz-attempts/{$attemptId}/answers/{$question->id}", [
+        'quiz_option_id' => $correct->id,
+    ])->assertForbidden();
+    asQuizAcademic($other)->postJson("/api/v1/quiz-attempts/{$attemptId}/submit")->assertForbidden();
+
+    $lecturer = makeLecturerUser('0799000099');
+    $lecturer->assignRole('dosen');
+    asQuizAcademic($lecturer)->getJson("/api/v1/quiz-attempts/{$attemptId}")->assertForbidden();
+
+    $anotherQuiz = quizAttemptQuiz($offering);
+    quizAttemptMultipleChoice($anotherQuiz);
+    $this->actingAs($student)
+        ->get("/kelas-saya/{$offering->id}/kuis/{$anotherQuiz->id}/kerjakan/{$attemptId}")
+        ->assertNotFound();
+});
+
+it('denies starting a quiz on an inactive class or without an active enrollment', function () {
+    $inactive = quizAttemptOffering('completed');
+    $inactiveQuiz = quizAttemptQuiz($inactive);
+    quizAttemptMultipleChoice($inactiveQuiz);
+    $student = quizAttemptStudent($inactive, '241411100015');
+
+    asQuizAcademic($student)->postJson("/api/v1/quizzes/{$inactiveQuiz->id}/attempts")
         ->assertForbidden();
 
-    expect(QuizAnswer::where('quiz_attempt_id', $attempt->id)->exists())->toBeFalse();
+    $active = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($active);
+    quizAttemptMultipleChoice($quiz);
+    $outsider = makeStudentUser('241411100016');
+    $outsider->assignRole('mahasiswa');
+
+    asQuizAcademic($outsider)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertForbidden();
 });
 
-it('returns 403 when another student autosaves an answer to an attempt', function () {
-    $fixture = quizAttemptTestFixture();
-    $question = quizAttemptTestQuestion($fixture['quiz'], 'Jawaban privat');
-    $attempt = QuizAttempt::create([
-        'quiz_id' => $fixture['quiz']->id,
-        'student_id' => $fixture['student']->student->id,
-        'attempt_number' => 1,
-        'started_at' => now(),
-        'status' => 'in_progress',
-        'question_order' => [$question['question']->id],
-        'option_orders' => [$question['question']->id => [$question['correct']->id, $question['incorrect']->id]],
+it('grants quiz image access only during an active attempt or visible results', function () {
+    $offering = quizAttemptOffering();
+    $lecturer = makeLecturerUser('0799000100');
+    $lecturer->assignRole('dosen');
+    $quiz = quizAttemptQuiz($offering);
+    [$question] = quizAttemptMultipleChoice($quiz);
+    $media = MediaFile::create([
+        'uploaded_by' => $lecturer->id,
+        'bucket' => 'lms-quiz-assets',
+        'purpose' => 'quiz_asset',
+        'path' => 'quiz/soal.png',
+        'original_name' => 'soal.png',
+        'mime_type' => 'image/png',
+        'size_bytes' => 10,
     ]);
-    $otherStudent = makeStudentUser('231499999998');
-    $otherStudent->assignRole('mahasiswa');
-    $otherStudentToken = $otherStudent->createToken('quiz-answer-other')->plainTextToken;
+    $question->update(['media_file_id' => $media->id]);
+    $student = quizAttemptStudent($offering, '241411100017');
+    Storage::disk('supabase')->buildTemporaryUrlsUsing(fn () => 'https://storage.example.test/quiz-image');
 
-    $this->withToken($otherStudentToken)->putJson("/api/v1/quiz-attempts/{$attempt->id}/answers", [
-        'quiz_question_id' => $question['question']->id,
-        'quiz_option_id' => $question['correct']->id,
-    ])->assertForbidden();
+    $attemptId = asQuizAcademic($student)->postJson("/api/v1/quizzes/{$quiz->id}/attempts")
+        ->assertCreated()->json('data.id');
+    $this->actingAs($student)->get(route('media.download', $media))->assertRedirect();
 
-    expect(QuizAnswer::where('quiz_attempt_id', $attempt->id)->exists())->toBeFalse();
+    QuizAttempt::whereKey($attemptId)->update([
+        'started_at' => now()->subMinutes(31),
+    ]);
+    $this->actingAs($student)->get(route('media.download', $media))->assertForbidden();
+
+    QuizAttempt::whereKey($attemptId)->update([
+        'status' => 'graded',
+        'started_at' => now()->subMinutes(10),
+    ]);
+    $this->actingAs($student)->get(route('media.download', $media))->assertForbidden();
+
+    $quiz->update(['result_visibility' => 'after_submit']);
+    $this->actingAs($student)->get(route('media.download', $media))->assertRedirect();
 });
 
-it('rejects starting a quiz before open_at and at the exclusive close_at boundary', function (string $boundary, string $expectedMessage) {
-    $this->travelTo('2031-02-01 10:00:00');
-    $quizOverrides = $boundary === 'before_open'
-        ? ['open_at' => now()->addMinute()]
-        : ['close_at' => now()];
-    $fixture = quizAttemptTestFixture($quizOverrides);
+it('runs the student quiz flow through web pages and autosaves an answer', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering, ['result_visibility' => 'after_submit']);
+    [$question, $correct] = quizAttemptMultipleChoice($quiz);
+    $student = quizAttemptStudent($offering, '241411100018');
 
-    asAcademic($fixture['student'])
-        ->postJson("/api/v1/quizzes/{$fixture['quiz']->id}/attempts")
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('quiz')
-        ->assertJsonPath('errors.quiz.0', $expectedMessage);
+    $this->actingAs($student)->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}")
+        ->assertOk()
+        ->assertSee('Mulai percobaan')
+        ->assertSee('Kuis Uji');
 
-    expect(QuizAttempt::where('quiz_id', $fixture['quiz']->id)->exists())->toBeFalse();
-})->with([
-    'before opening time' => ['before_open', 'Kuis ini belum dibuka.'],
-    'at the close boundary' => ['at_close', 'Waktu pengerjaan kuis telah ditutup.'],
-]);
+    $start = $this->actingAs($student)
+        ->post("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/kerjakan");
+    $attemptId = QuizAttempt::where('quiz_id', $quiz->id)->value('id');
+    $start->assertRedirect(route('my-classes.quizzes.take', [$offering, $quiz, $attemptId]));
+
+    $this->actingAs($student)
+        ->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/kerjakan/{$attemptId}")
+        ->assertOk()
+        ->assertSee($question->question_text)
+        ->assertSee('Kumpulkan jawaban');
+
+    $this->actingAs($student)->putJson(
+        "/kelas-saya/{$offering->id}/kuis/{$quiz->id}/kerjakan/{$attemptId}/soal/{$question->id}",
+        ['quiz_option_id' => $correct->id],
+    )->assertOk()->assertJsonPath('data.quiz_option_id', $correct->id);
+
+    $submit = $this->actingAs($student)
+        ->post("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/kerjakan/{$attemptId}/kumpulkan");
+    $submit->assertRedirect(route('my-classes.quizzes.result', [$offering, $quiz, $attemptId]));
+
+    $this->actingAs($student)
+        ->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/hasil/{$attemptId}")
+        ->assertOk()
+        ->assertSee('Tinjauan jawaban');
+});
+
+it('keeps quiz images available to the offering lecturer and program admin before publication', function () {
+    $offering = quizAttemptOffering();
+    $quiz = quizAttemptQuiz($offering, ['status' => 'draft']);
+    $lecturer = makeLecturerUser('0799000101');
+    $lecturer->assignRole('dosen');
+    OfferingLecturer::create([
+        'course_offering_id' => $offering->id,
+        'lecturer_id' => $lecturer->lecturer->id,
+        'teaching_role' => 'coordinator',
+    ]);
+    $admin = makeAdminProdi(studyProgram());
+    $outsider = makeLecturerUser('0799000102');
+    $outsider->assignRole('dosen');
+    $uploader = User::factory()->create();
+    $media = MediaFile::create([
+        'uploaded_by' => $uploader->id,
+        'bucket' => 'lms-quiz-assets',
+        'purpose' => 'quiz_asset',
+        'path' => 'quiz/draft.png',
+        'original_name' => 'draft.png',
+        'mime_type' => 'image/png',
+        'size_bytes' => 10,
+    ]);
+    QuizQuestion::create([
+        'quiz_id' => $quiz->id,
+        'question_text' => 'Soal bergambar.',
+        'question_type' => 'essay',
+        'points' => 5,
+        'position' => 1,
+        'media_file_id' => $media->id,
+    ]);
+    Storage::disk('supabase')->buildTemporaryUrlsUsing(fn () => 'https://storage.example.test/quiz-image');
+
+    $this->actingAs($lecturer)->get(route('media.download', $media))->assertRedirect();
+    $this->actingAs($admin)->get(route('media.download', $media))->assertRedirect();
+    $this->actingAs($outsider)->get(route('media.download', $media))->assertForbidden();
+});

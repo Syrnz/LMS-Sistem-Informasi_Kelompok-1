@@ -112,6 +112,35 @@ class CourseOfferingPolicy
         return $this->isAssignedLecturer($user, $offering, ['coordinator', 'lecturer']);
     }
 
+    public function manageQuizzes(User $user, CourseOffering $offering): bool
+    {
+        return $this->manageContent($user, $offering);
+    }
+
+    /** Mahasiswa boleh memulai/mengerjakan kuis pada kelas aktif dengan enrollment aktif. */
+    public function attemptQuiz(User $user, CourseOffering $offering): bool
+    {
+        return $user->hasRole('mahasiswa')
+            && $user->student !== null
+            && $offering->status === 'active'
+            && $offering->enrollments()
+                ->where('student_id', $user->student->id)
+                ->where('status', 'active')
+                ->exists();
+    }
+
+    /** Mahasiswa boleh melihat riwayat percobaan pada kelas aktif/completed (baca-saja). */
+    public function viewQuizAttempt(User $user, CourseOffering $offering): bool
+    {
+        return $user->hasRole('mahasiswa')
+            && $user->student !== null
+            && in_array($offering->status, ['active', 'completed'], true)
+            && $offering->enrollments()
+                ->where('student_id', $user->student->id)
+                ->whereIn('status', ['active', 'completed'])
+                ->exists();
+    }
+
     public function viewAssignments(User $user, CourseOffering $offering): bool
     {
         if ($user->hasRole('super_admin')) {
@@ -141,6 +170,11 @@ class CourseOfferingPolicy
                 ->exists();
     }
 
+    public function viewQuizzes(User $user, CourseOffering $offering): bool
+    {
+        return $this->viewAssignments($user, $offering);
+    }
+
     public function viewSubmissions(User $user, CourseOffering $offering): bool
     {
         if ($user->hasRole('super_admin')) {
@@ -162,7 +196,7 @@ class CourseOfferingPolicy
 
     public function manageGrading(User $user, CourseOffering $offering): bool
     {
-        if (in_array($offering->status, ['draft', 'cancelled'], true)) {
+        if ($offering->status === 'draft') {
             return false;
         }
 

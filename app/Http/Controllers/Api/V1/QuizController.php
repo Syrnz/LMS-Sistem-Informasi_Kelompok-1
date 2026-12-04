@@ -10,7 +10,6 @@ use App\Models\Quiz;
 use App\Services\Learning\QuizService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 class QuizController extends ApiController
 {
@@ -18,35 +17,23 @@ class QuizController extends ApiController
 
     public function index(CourseOffering $course_offering, Request $request): JsonResponse
     {
-        Gate::authorize('viewContent', $course_offering);
-        $quizzes = $this->quizzes->list($course_offering, $request->user())->loadCount('questions');
-
         return $this->data(QuizResource::collection(
-            $quizzes,
-        )->resolve());
+            $this->quizzes->listForOffering($course_offering, $request->user()),
+        )->resolve($request));
     }
 
     public function store(QuizRequest $request, CourseOffering $course_offering): JsonResponse
     {
-        Gate::authorize('manageContent', $course_offering);
         $quiz = $this->quizzes->create($course_offering, $request->validated(), $request->user());
 
-        return $this->created((new QuizResource($quiz))->resolve());
+        return $this->created((new QuizResource($quiz))->resolve($request));
     }
 
     public function show(Quiz $quiz, Request $request): JsonResponse
     {
-        $offering = $quiz->section?->courseOffering;
-        abort_unless($offering !== null, 404);
-        Gate::authorize('viewContent', $offering);
-        abort_if(
-            $quiz->status === 'draft'
-                && ! $request->user()->can('viewDraftContent', $offering),
-            404,
-        );
-        $quiz = $this->quizzes->find($offering, $quiz);
+        $quiz = $this->quizzes->findForViewer($quiz, $request->user());
 
-        return $this->data((new QuizResource($quiz))->resolve());
+        return $this->data((new QuizResource($quiz))->resolve($request));
     }
 
     public function update(QuizRequest $request, Quiz $quiz): JsonResponse
@@ -55,34 +42,35 @@ class QuizController extends ApiController
         abort_unless($offering !== null, 404);
         $quiz = $this->quizzes->update($offering, $quiz, $request->validated(), $request->user());
 
-        return $this->data((new QuizResource($quiz))->resolve());
+        return $this->data((new QuizResource($quiz))->resolve($request));
     }
 
-    public function destroy(Request $request, Quiz $quiz): JsonResponse
+    public function destroy(Quiz $quiz, Request $request): JsonResponse
     {
         $offering = $quiz->section?->courseOffering;
         abort_unless($offering !== null, 404);
-        Gate::authorize('manageContent', $offering);
-        $this->quizzes->delete($quiz, $request->user());
+        $result = $this->quizzes->delete($offering, $quiz, $request->user());
 
-        return $this->noContent();
+        return $result === null
+            ? $this->noContent()
+            : $this->data((new QuizResource($result))->resolve($request));
     }
 
-    public function publish(Request $request, Quiz $quiz): JsonResponse
+    public function publish(Quiz $quiz, Request $request): JsonResponse
     {
         $offering = $quiz->section?->courseOffering;
         abort_unless($offering !== null, 404);
-        Gate::authorize('manageContent', $offering);
+        $quiz = $this->quizzes->publish($offering, $quiz, $request->user());
 
-        return $this->data((new QuizResource($this->quizzes->publish($quiz, $request->user())))->resolve());
+        return $this->data((new QuizResource($quiz))->resolve($request));
     }
 
-    public function close(Request $request, Quiz $quiz): JsonResponse
+    public function close(Quiz $quiz, Request $request): JsonResponse
     {
         $offering = $quiz->section?->courseOffering;
         abort_unless($offering !== null, 404);
-        Gate::authorize('manageContent', $offering);
+        $quiz = $this->quizzes->close($offering, $quiz, $request->user());
 
-        return $this->data((new QuizResource($this->quizzes->close($quiz, $request->user())))->resolve());
+        return $this->data((new QuizResource($quiz))->resolve($request));
     }
 }

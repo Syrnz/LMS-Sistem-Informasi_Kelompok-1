@@ -3,7 +3,11 @@
 namespace App\Policies;
 
 use App\Models\MediaFile;
+use App\Models\Quiz;
+use App\Models\QuizAttempt;
+use App\Models\QuizQuestion;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +27,7 @@ class MediaFilePolicy
             return $this->canAccessAttachedMaterial($user, $media)
                 || $this->canAccessAttachedAssignment($user, $media)
                 || $this->canAccessAttachedSubmission($user, $media)
+                || $this->canAccessAttachedQuizImage($user, $media)
                 || ($media->uploaded_by === $user->id && ! $media->materialAttachments()->exists()
                     && ! $media->assignmentAttachments()->exists()
                     && ! $media->submissionAttachments()->exists());
@@ -31,7 +36,8 @@ class MediaFilePolicy
         return $this->isOwnerOrSuperAdmin($user, $media)
             || $this->canAccessAttachedMaterial($user, $media)
             || $this->canAccessAttachedAssignment($user, $media)
-            || $this->canAccessAttachedSubmission($user, $media);
+            || $this->canAccessAttachedSubmission($user, $media)
+            || $this->canAccessAttachedQuizImage($user, $media);
     }
 
     public function delete(User $user, MediaFile $media): bool
@@ -263,5 +269,93 @@ class MediaFilePolicy
             ->join('courses', 'courses.id', '=', 'course_offerings.course_id')
             ->where('submission_attachments.media_file_id', $media->id)
             ->whereNull('course_sections.deleted_at');
+    }
+
+    private function canAccessAttachedQuizImage(User $user, MediaFile $media): bool
+    {
+        $questions = QuizQuestion::query()
+            ->where('media_file_id', $media->id)
+            ->with(['quiz.section.courseOffering'])
+            ->get();
+
+        foreach ($questions as $question) {
+            $quiz = $question->quiz;
+            $section = $quiz?->section;
+            $offering = $section?->courseOffering;
+
+            if ($quiz === null || $section === null || $offering === null) {
+                continue;
+            }
+
+            if ($user->hasRole('mahasiswa')) {
+                if (! in_array($quiz->status, ['published', 'closed'], true) || ! $section->is_published) {
+                    continue;
+                }
+
+                if ($user->student === null || ! in_array($offering->status, ['active', 'completed'], true)) {
+                    continue;
+                }
+
+                $enrolled = DB::table('enrollments')
+                    ->where('course_offering_id', $offering->id)
+                    ->where('student_id', $user->student->id)
+                    ->whereIn('status', ['active', 'completed'])
+                    ->exists();
+
+                if (! $enrolled) {
+                    continue;
+                }
+
+                if ($this->quizImageAllowedForStudent($quiz, $user->student->id)) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if ($user->hasRole('dosen') && $user->lecturer !== null) {
+                if ($offering->offeringLecturers()->where('lecturer_id', $user->lecturer->id)->exists()) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if ($user->hasRole('admin_prodi')) {
+                $programId = DB::table('courses')->where('id', $offering->course_id)->value('study_program_id');
+
+                if ($programId !== null && DB::table('user_study_programs')
+                    ->where('user_id', $user->id)
+                    ->where('study_program_id', $programId)
+                    ->exists()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Gambar soal hanya boleh dibuka bila mahasiswa punya attempt aktif yang belum
+     * melewati deadline, atau attempt selesai yang hasilnya boleh ditinjau saat ini.
+     */
+    private function quizImageAllowedForStudent(Quiz $quiz, string $studentId): bool
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        return QuizAttempt::query()
+            ->where('quiz_id', $quiz->id)
+            ->where('student_id', $studentId)
+            ->get()
+            ->contains(function (QuizAttempt $attempt) use ($quiz, $now) {
+                $attempt->setRelation('quiz', $quiz);
+
+                if ($attempt->status === 'in_progress') {
+                    return $now->lessThanOrEqualTo($attempt->deadline());
+                }
+
+                return $attempt->resultsVisible($now);
+            });
     }
 }
