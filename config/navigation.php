@@ -43,7 +43,7 @@ return [
                     'icon' => 'forms',
                     'name' => 'Kuis',
                     'path' => '/kuis',
-                    'roles' => ['dosen', 'mahasiswa'],
+                    'roles' => ['dosen', 'mahasiswa', 'admin_prodi', 'super_admin'],
                 ],
                 [
                     'icon' => 'calendar',
