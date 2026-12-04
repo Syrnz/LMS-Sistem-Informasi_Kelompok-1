@@ -1,63 +1,105 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# LMS Program Studi Sistem Informasi
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Learning Management System (LMS) untuk Program Studi Sistem Informasi, Universitas Trunojoyo Madura (UTM). Mengelola data akademik, kelas perkuliahan, materi, presensi, tugas, kuis, pengumuman, dan acara dalam satu aplikasi web, dengan REST API `/api/v1` sebagai dasar logika bisnis.
 
-## About Laravel
+## Fitur
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Area | Isi |
+|---|---|
+| Autentikasi | Login berbasis sesi (web) dan token Sanctum (API), wajib ganti kata sandi awal, reCAPTCHA, pembatasan domain email |
+| Pengguna & peran | Super Admin, Admin Prodi, Kaprodi, Dosen, Mahasiswa; hak akses dengan Spatie Permission dan cakupan per program studi; impor pengguna via CSV |
+| Data akademik | Program studi, kurikulum, mata kuliah, semester, kelas perkuliahan, dosen pengampu, jadwal |
+| Pendaftaran peserta | Enrollment mahasiswa ke kelas dengan pencarian, validasi satu mata kuliah per semester lintas kelas |
+| Kelas Saya | Tampilan kelas untuk dosen dan mahasiswa |
+| Materi | Bagian kelas, materi, dan berkas (Supabase Storage, URL bertanda tangan) |
+| Pertemuan & presensi | Pertemuan, presensi manual, check-in mandiri dengan kode, rekap, ekspor CSV |
+| Tugas | Pengelolaan tugas, pengumpulan (berkas/teks), keterlambatan, penilaian, rekap nilai |
+| Kuis | Soal multi-tipe, pengacakan opsional, batas waktu, penilaian esai manual, tinjauan hasil, ekspor CSV |
+| Dasbor | Tampilan dasbor berbeda untuk tiap peran |
+| Pengumuman & acara | Manajemen pengumuman dan acara, ditampilkan di landing page |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Teknologi
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.4, Laravel 13
+- PostgreSQL (Supabase), Supabase Storage (S3-compatible)
+- Laravel Sanctum, Spatie Laravel Permission
+- Blade, Tailwind CSS 4, Alpine.js, Vite
+- Pest 5 (pengujian), Laravel Pint (gaya kode)
 
-## Learning Laravel
+## Struktur singkat
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+app/Http/Controllers/Api/V1   Controller REST API (tipis)
+app/Http/Controllers/Web      Controller halaman web
+app/Services                  Logika bisnis (transaksi, penguncian, otorisasi cakupan)
+app/Policies                  Kebijakan akses (mis. CourseOfferingPolicy)
+database/migrations           Skema basis data
+routes/                       web, api, dan route per modul
+resources/views               Blade (layout dasbor, landing page)
+tests/                        Pest (Feature dan Unit)
+docs/                         Standar API dan lisensi pihak ketiga
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Konvensi API ada di [`docs/api-standard.md`](docs/api-standard.md). Respons sukses berbentuk `{ "data": ..., "meta": ... }`, respons gagal `{ "message": ..., "errors": ... }`.
 
-## Contributing
+## Persiapan lokal
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Prasyarat: PHP 8.4, Composer, Node.js, dan akses ke database PostgreSQL.
 
-## Code of Conduct
+```bash
+git clone https://github.com/Syrnz/LMS-Sistem_Informasi.git
+cd LMS-Sistem_Informasi
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+composer install
+cp .env.example .env
+php artisan key:generate
 
-## Security Vulnerabilities
+# isi variabel di .env (lihat bagian berikut), lalu:
+php artisan migrate --seed
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+npm install
+npm run dev        # atau: npm run build
+php artisan serve
+```
 
-## License
+Skrip Composer bawaan juga tersedia: `composer setup`, `composer dev`, dan `composer test`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Konfigurasi `.env`
 
-# Pustaka & Template Pihak Ketiga
+| Variabel | Keterangan |
+|---|---|
+| `DB_*`, `DB_SSLMODE` | Koneksi PostgreSQL (Supabase memerlukan SSL) |
+| `SUPABASE_S3_KEY`, `SUPABASE_S3_SECRET`, `SUPABASE_S3_REGION`, `SUPABASE_S3_ENDPOINT` | Kredensial S3 Supabase Storage |
+| `SUPABASE_S3_BUCKET`, `SUPABASE_BUCKET_MATERIALS` | Bucket materi |
+| `SUPABASE_BUCKET_SUBMISSIONS` | Bucket pengumpulan tugas |
+| `SUPABASE_BUCKET_QUIZ_ASSETS` | Bucket gambar soal kuis |
+| `SUPABASE_BUCKET_ANNOUNCEMENTS`, `SUPABASE_BUCKET_EVENT_POSTERS` | Bucket pengumuman dan poster acara |
+| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | Kunci reCAPTCHA (isi dari konsol Google; nama variabel sesuaikan dengan `.env.example`) |
+| `LMS_ALLOWED_EMAIL_DOMAINS` | Domain email yang diizinkan |
+| `LMS_IMPORT_MAX_ROWS`, `LMS_IMPORT_MAX_KB` | Batas impor CSV |
+| `MAIL_*` | Pengiriman email |
+
+Bucket penyimpanan dibuat privat; berkas diakses lewat URL bertanda tangan. Jangan pernah meng-commit `.env` atau kunci rahasia.
+
+## Pengujian dan kualitas kode
+
+```bash
+php artisan test          # seluruh tes Pest
+vendor/bin/pint --test    # cek gaya kode (dipakai di CI)
+vendor/bin/pint           # rapikan otomatis
+```
+
+Catatan: tes berjalan di SQLite, sehingga aturan khusus PostgreSQL (CHECK, composite FK) perlu diverifikasi langsung di database Supabase.
+
+## Alur Git
+
+- `main`: rilis stabil
+- `develop`: integrasi fitur
+- `feature/*`: pengerjaan fitur, digabung ke `develop` lewat Pull Request
+
+Pesan commit memakai Conventional Commits dalam bahasa Indonesia, contoh: `feat(kuis): tambahkan penilaian esai manual`.
+
+## Pustaka & Template Pihak Ketiga
 
 | Nama | Digunakan untuk | Lisensi | Sumber |
 |---|---|---|---|
@@ -66,5 +108,8 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 File lisensi TailAdmin: `docs/licenses/TAILADMIN_LICENSE.txt`
 
-Bagian TailAdmin yang dipakai dimodifikasi oleh tim: sidebar berbasis config & role, header/notifikasi memakai data asli, teks Bahasa Indonesia,
-halaman login disederhanakan, logo diganti logo prodi.
+Bagian TailAdmin yang dipakai dimodifikasi oleh tim: sidebar berbasis config & role, header/notifikasi memakai data asli, teks Bahasa Indonesia, halaman login disederhanakan, logo diganti logo prodi.
+
+## Lisensi
+
+Aplikasi ini dibangun di atas Laravel, yang berlisensi [MIT](https://opensource.org/licenses/MIT). Lisensi kode LMS ini ditentukan oleh pemilik repositori [cek: tambahkan bila diperlukan].
