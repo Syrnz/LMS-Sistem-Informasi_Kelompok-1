@@ -92,6 +92,16 @@
                                             Lupa kata sandi?
                                         </a>
                                     </div>
+
+                                    @if (config('services.recaptcha.enabled'))
+                                        <div>
+                                            <div class="g-recaptcha" data-sitekey="{{ config('services.recaptcha.site_key') }}"></div>
+                                            @error('g-recaptcha-response')
+                                                <p class="mt-2 text-sm text-error-500">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+                                    @endif
+
                                     <!-- Button -->
                                     <div>
                                         <button
@@ -134,4 +144,7 @@
             </div>
         </div>
     </div>
+    @if (config('services.recaptcha.enabled'))
+        <script src="https://www.google.com/recaptcha/api.js?hl=id" async defer></script>
+    @endif
 @endsection
