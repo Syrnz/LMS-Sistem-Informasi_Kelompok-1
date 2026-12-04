@@ -69,6 +69,7 @@ return [
         'announcement' => [
             'bucket' => env('SUPABASE_BUCKET_ANNOUNCEMENTS', 'lms-announcements'),
             'max_size_kb' => 10240,
+            'max_attachments' => 5,
             'allowed_mimes' => [
                 'application/pdf',
                 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

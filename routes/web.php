@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Web\Admin\AnnouncementController;
+use App\Http\Controllers\Web\Admin\EventController;
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
 use App\Http\Controllers\Web\AssignmentController;
@@ -18,6 +20,7 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\QuizAttemptController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
 use App\Http\Controllers\Web\SubmissionGradingController;
@@ -80,6 +83,8 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::get('/kegiatan', [EventController::class, 'index'])->name('events.index');
 
     Route::get('/password/change', [ChangePasswordController::class, 'edit'])->name('password.change');
     Route::put('/password/change', [ChangePasswordController::class, 'update'])->name('password.change.update');
@@ -205,6 +210,26 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::middleware('can:manage users')->name('admin.users.')->group(function () {
         Route::get('/admin/mahasiswa', [AdminUserController::class, 'index'])->defaults('role', 'mahasiswa')->name('students');
         Route::get('/admin/dosen', [AdminUserController::class, 'index'])->defaults('role', 'dosen')->name('lecturers');
+    });
+
+    Route::middleware('can:manage announcements')->prefix('admin/pengumuman')->name('admin.announcements.')->group(function () {
+        Route::get('/', [AnnouncementController::class, 'adminIndex'])->name('index');
+        Route::get('/tambah', [AnnouncementController::class, 'create'])->name('create');
+        Route::post('/', [AnnouncementController::class, 'store'])->middleware('throttle:uploads')->name('store');
+        Route::post('/{announcement}/terbitkan', [AnnouncementController::class, 'publish'])->name('publish');
+        Route::get('/{announcement}/ubah', [AnnouncementController::class, 'edit'])->name('edit');
+        Route::put('/{announcement}', [AnnouncementController::class, 'update'])->middleware('throttle:uploads')->name('update');
+        Route::delete('/{announcement}', [AnnouncementController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::middleware('can:manage events')->prefix('admin/kegiatan')->name('admin.events.')->group(function () {
+        Route::get('/', [EventController::class, 'adminIndex'])->name('index');
+        Route::get('/tambah', [EventController::class, 'create'])->name('create');
+        Route::post('/', [EventController::class, 'store'])->middleware('throttle:uploads')->name('store');
+        Route::post('/{event}/terbitkan', [EventController::class, 'publish'])->name('publish');
+        Route::get('/{event}/ubah', [EventController::class, 'edit'])->name('edit');
+        Route::put('/{event}', [EventController::class, 'update'])->middleware('throttle:uploads')->name('update');
+        Route::delete('/{event}', [EventController::class, 'destroy'])->name('destroy');
     });
 });
 

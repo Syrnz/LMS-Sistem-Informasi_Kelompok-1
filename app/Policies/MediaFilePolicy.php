@@ -23,6 +23,16 @@ class MediaFilePolicy
             return $this->canAccessQuizAsset($user, $media);
         }
 
+        if ($media->purpose === 'announcement') {
+            return $this->isOwnerOrSuperAdmin($user, $media)
+                || $this->canAccessAttachedAnnouncement($user, $media);
+        }
+
+        if ($media->purpose === 'event_poster') {
+            return $this->isOwnerOrSuperAdmin($user, $media)
+                || $this->canAccessAttachedEventPoster($user, $media);
+        }
+
         if ($user->hasRole('mahasiswa')) {
             return $this->canAccessAttachedMaterial($user, $media)
                 || $this->canAccessAttachedAssignment($user, $media)
@@ -334,6 +344,92 @@ class MediaFilePolicy
         }
 
         return false;
+    }
+
+    private function canAccessAttachedAnnouncement(User $user, MediaFile $media): bool
+    {
+        $now = now('UTC');
+        $query = DB::table('announcements')
+            ->whereNull('announcements.deleted_at')
+            ->where(function (Builder $attachment) use ($media) {
+                $attachment->where('announcements.cover_media_file_id', $media->id)
+                    ->orWhereExists(fn (Builder $pivot) => $pivot
+                        ->selectRaw('1')
+                        ->from('announcement_attachments')
+                        ->whereColumn('announcement_attachments.announcement_id', 'announcements.id')
+                        ->where('announcement_attachments.media_file_id', $media->id));
+            });
+
+        if (! $user->can('manage announcements')) {
+            $query->where('announcements.status', 'published')
+                ->where(fn (Builder $published) => $published
+                    ->whereNull('announcements.published_at')
+                    ->orWhere('announcements.published_at', '<=', $now))
+                ->where(fn (Builder $expires) => $expires
+                    ->whereNull('announcements.expires_at')
+                    ->orWhere('announcements.expires_at', '>', $now));
+        }
+
+        return $query->where(function (Builder $visibility) use ($user) {
+            $visibility->where('announcements.scope', 'program');
+
+            if ($user->hasRole('mahasiswa') && $user->student !== null) {
+                $studentId = $user->student->id;
+                $visibility->orWhere(fn (Builder $course) => $course
+                    ->where('announcements.scope', 'course')
+                    ->whereExists(fn (Builder $enrollment) => $enrollment
+                        ->selectRaw('1')
+                        ->from('enrollments')
+                        ->whereColumn('enrollments.course_offering_id', 'announcements.course_offering_id')
+                        ->where('enrollments.student_id', $studentId)
+                        ->where('enrollments.status', 'active')
+                        ->whereExists(fn (Builder $offering) => $offering
+                            ->selectRaw('1')
+                            ->from('course_offerings')
+                            ->whereColumn('course_offerings.id', 'enrollments.course_offering_id')
+                            ->where('course_offerings.status', 'active'))));
+            }
+
+            if ($user->hasRole('dosen') && $user->lecturer !== null) {
+                $lecturerId = $user->lecturer->id;
+                $visibility->orWhere(fn (Builder $course) => $course
+                    ->where('announcements.scope', 'course')
+                    ->whereExists(fn (Builder $assignment) => $assignment
+                        ->selectRaw('1')
+                        ->from('offering_lecturers')
+                        ->whereColumn('offering_lecturers.course_offering_id', 'announcements.course_offering_id')
+                        ->where('offering_lecturers.lecturer_id', $lecturerId)
+                        ->whereIn('offering_lecturers.teaching_role', ['coordinator', 'lecturer'])));
+            }
+
+            if ($user->can('manage announcements')) {
+                $programIds = $user->managedStudyProgramIds();
+
+                if ($programIds !== []) {
+                    $visibility->orWhere(fn (Builder $course) => $course
+                        ->where('announcements.scope', 'course')
+                        ->whereExists(fn (Builder $offering) => $offering
+                            ->selectRaw('1')
+                            ->from('course_offerings')
+                            ->join('courses', 'courses.id', '=', 'course_offerings.course_id')
+                            ->whereColumn('course_offerings.id', 'announcements.course_offering_id')
+                            ->whereIn('courses.study_program_id', $programIds)));
+                }
+            }
+        })->exists();
+    }
+
+    private function canAccessAttachedEventPoster(User $user, MediaFile $media): bool
+    {
+        $query = DB::table('events')
+            ->where('poster_media_file_id', $media->id)
+            ->whereNull('deleted_at');
+
+        if (! $user->can('manage events')) {
+            $query->whereIn('status', ['published', 'ongoing']);
+        }
+
+        return $query->exists();
     }
 
     /**
