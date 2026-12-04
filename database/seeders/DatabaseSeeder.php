@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
                 ['name' => 'Super Admin', 'password' => 'password', 'is_active' => true],
             );
             $admin->syncRoles('super_admin');
+
+            $this->call(LandingShowcaseSeeder::class);
         }
     }
 }

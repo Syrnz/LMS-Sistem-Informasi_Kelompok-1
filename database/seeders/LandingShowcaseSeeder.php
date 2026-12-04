@@ -2,134 +2,141 @@
 
 namespace Database\Seeders;
 
+use App\Models\Announcement;
+use App\Models\AnnouncementCategory;
+use App\Models\Event;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class LandingShowcaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $now = Carbon::now();
+        $now = Carbon::now('Asia/Jakarta');
+        $creator = User::query()
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'super_admin'))
+            ->orderBy('created_at')
+            ->firstOrFail();
 
-        if (Schema::hasTable('events')) {
-            $eventColumns = Schema::getColumnListing('events');
+        $categories = collect([
+            ['name' => 'Akademik', 'slug' => 'akademik', 'description' => 'Informasi akademik program studi.'],
+            ['name' => 'Kegiatan Prodi', 'slug' => 'kegiatan-prodi', 'description' => 'Agenda dan kegiatan program studi.'],
+            ['name' => 'Kemahasiswaan', 'slug' => 'kemahasiswaan', 'description' => 'Informasi untuk mahasiswa.'],
+        ])->mapWithKeys(function (array $category) {
+            $model = AnnouncementCategory::query()->updateOrCreate(
+                ['slug' => $category['slug']],
+                $category + ['is_active' => true],
+            );
 
-            $eventsData = [
-                [
-                    'title' => 'Seminar Nasional: Transformasi Digital & Tata Kelola Sistem Informasi Berkelanjutan',
-                    'event_type' => 'seminar',
-                    'location' => 'Auditorium Kampus & Hybrid Zoom',
-                    'start_at' => $now->copy()->addDays(7)->setTime(9, 0),
-                    'end_at' => $now->copy()->addDays(7)->setTime(12, 0),
+            return [$category['slug'] => $model];
+        });
+
+        $eventData = [
+            [
+                'title' => 'Seminar Nasional: Transformasi Digital dan Tata Kelola Sistem Informasi',
+                'event_type' => 'seminar',
+                'location' => 'Auditorium Universitas Trunojoyo Madura',
+                'online_url' => null,
+                'start_at' => $now->copy()->addDays(7)->setTime(9, 0),
+                'end_at' => $now->copy()->addDays(7)->setTime(12, 0),
+                'description' => 'Diskusi bersama akademisi dan praktisi mengenai tata kelola data, transformasi digital, dan pengembangan sistem informasi yang berkelanjutan.',
+            ],
+            [
+                'title' => 'Workshop Perancangan Basis Data dan Aplikasi Web',
+                'event_type' => 'workshop',
+                'location' => 'Laboratorium Sistem Informasi',
+                'online_url' => null,
+                'start_at' => $now->copy()->addDays(14)->setTime(13, 0),
+                'end_at' => $now->copy()->addDays(14)->setTime(16, 0),
+                'description' => 'Praktik pemodelan data relasional dan pengembangan aplikasi web untuk mendukung proyek perkuliahan mahasiswa.',
+            ],
+            [
+                'title' => 'Kuliah Tamu: Analitik Data untuk Pengembangan UMKM Madura',
+                'event_type' => 'guest_lecture',
+                'location' => 'Ruang Seminar Fakultas',
+                'online_url' => null,
+                'start_at' => $now->copy()->addDays(21)->setTime(10, 0),
+                'end_at' => $now->copy()->addDays(21)->setTime(12, 0),
+                'description' => 'Kuliah tamu tentang pemanfaatan analitik dan sistem informasi untuk membantu UMKM mengembangkan layanan serta jangkauan pasar.',
+            ],
+            [
+                'title' => 'Sharing Alumni: Karier System Analyst dan Pengembang Aplikasi',
+                'event_type' => 'other',
+                'location' => 'Aula Kampus',
+                'online_url' => null,
+                'start_at' => $now->copy()->addDays(28)->setTime(13, 30),
+                'end_at' => $now->copy()->addDays(28)->setTime(15, 30),
+                'description' => 'Alumni berbagi pengalaman membangun portofolio, menghadapi rekrutmen, dan menerapkan kompetensi Sistem Informasi di industri.',
+            ],
+        ];
+
+        collect($eventData)->each(function (array $data) use ($creator, $now) {
+            $event = Event::withTrashed()->updateOrCreate(
+                ['title' => $data['title']],
+                $data + [
+                    'organizer' => 'Program Studi Sistem Informasi UTM',
+                    'registration_required' => true,
+                    'registration_open_at' => $now->copy(),
+                    'registration_close_at' => $data['start_at']->copy()->subDay(),
+                    'capacity' => 100,
                     'status' => 'published',
-                    'description' => 'Membahas penerapan sistem informasi modern, tata kelola data, dan analisis kebutuhan bisnis di era transformasi digital bersama praktisi industri dan akademisi Sistem Informasi.',
+                    'created_by' => $creator->id,
                 ],
-                [
-                    'title' => 'Workshop Praktis: Perancangan Basis Data & Pengembangan Aplikasi Web Modern',
-                    'event_type' => 'workshop',
-                    'location' => 'Lab Komputer & Sistem Informasi',
-                    'start_at' => $now->copy()->addDays(14)->setTime(13, 0),
-                    'end_at' => $now->copy()->addDays(14)->setTime(16, 0),
-                    'status' => 'published',
-                    'description' => 'Sesi praktik langsung mulai dari pemodelan relasi data, perancangan alur sistem, hingga implementasi aplikasi web yang terstruktur untuk mendukung proyek kuliah dan tugas akhir.',
-                ],
-                [
-                    'title' => 'Seminar & Bedah Riset: Pemanfaatan Sistem Informasi untuk UMKM & Potensi Daerah',
-                    'event_type' => 'seminar',
-                    'location' => 'Ruang Seminar Fakultas',
-                    'start_at' => $now->copy()->addDays(21)->setTime(10, 0),
-                    'end_at' => $now->copy()->addDays(21)->setTime(12, 30),
-                    'status' => 'published',
-                    'description' => 'Diskusi interaktif mengenai perancangan sistem pendukung keputusan, katalog digital, dan pengelolaan informasi berbasis kebutuhan masyarakat serta pelaku usaha lokal.',
-                ],
-                [
-                    'title' => 'Sharing Session Alumni: Jalur Karier System Analyst, UI/UX & Web Developer',
-                    'event_type' => 'event',
-                    'location' => 'Aula Kampus & Daring',
-                    'start_at' => $now->copy()->addDays(28)->setTime(13, 30),
-                    'end_at' => $now->copy()->addDays(28)->setTime(15, 30),
-                    'status' => 'published',
-                    'description' => 'Berbagi pengalaman nyata alumni Sistem Informasi dalam menyusun portofolio, menghadapi rekrutmen industri teknologi, serta menyelaraskan kompetensi akademik dengan kebutuhan kerja.',
-                ],
-            ];
-
-            foreach ($eventsData as $row) {
-                $payload = [];
-                foreach ($row as $key => $val) {
-                    if (in_array($key, $eventColumns, true)) {
-                        $payload[$key] = $val;
-                    }
-                }
-
-                if (in_array('created_at', $eventColumns, true)) {
-                    $payload['created_at'] = $now;
-                }
-                if (in_array('updated_at', $eventColumns, true)) {
-                    $payload['updated_at'] = $now;
-                }
-
-                if (isset($payload['title'])) {
-                    DB::table('events')->updateOrInsert(
-                        ['title' => $payload['title']],
-                        $payload
-                    );
-                }
+            );
+            if ($event->trashed()) {
+                $event->restore();
             }
-        }
+        });
 
-        if (Schema::hasTable('announcements')) {
-            $announcementColumns = Schema::getColumnListing('announcements');
+        $announcementData = [
+            [
+                'title' => 'Pendaftaran Seminar dan Workshop Sistem Informasi Dibuka',
+                'category_id' => $categories['kegiatan-prodi']->id,
+                'is_pinned' => true,
+                'published_at' => $now->copy()->subDay(),
+                'content' => 'Pendaftaran seminar dan workshop Program Studi Sistem Informasi telah dibuka. Mahasiswa dapat mengikuti kegiatan sesuai jadwal yang tercantum pada informasi kegiatan.',
+            ],
+            [
+                'title' => 'Informasi Perwalian dan Pengisian KRS Semester Berjalan',
+                'category_id' => $categories['akademik']->id,
+                'is_pinned' => false,
+                'published_at' => $now->copy()->subDays(3),
+                'content' => 'Mahasiswa dimohon berkoordinasi dengan dosen wali sebelum mengisi KRS dan memastikan pilihan mata kuliah sesuai rencana studi serta jadwal perkuliahan.',
+            ],
+            [
+                'title' => 'Pembaruan Panduan Seminar Proposal Tugas Akhir',
+                'category_id' => $categories['akademik']->id,
+                'is_pinned' => false,
+                'published_at' => $now->copy()->subDays(5),
+                'content' => 'Panduan alur administrasi, kelengkapan dokumen, dan persiapan seminar proposal tugas akhir telah diperbarui. Mahasiswa dapat menghubungi program studi untuk informasi lebih lanjut.',
+            ],
+            [
+                'title' => 'Komunitas Mahasiswa Sistem Informasi Membuka Pendaftaran Anggota',
+                'category_id' => $categories['kemahasiswaan']->id,
+                'is_pinned' => false,
+                'published_at' => $now->copy()->subDays(6),
+                'content' => 'Mahasiswa yang berminat mengembangkan kemampuan teknologi dan berkolaborasi dalam kegiatan kemahasiswaan dapat mendaftarkan diri melalui perwakilan komunitas di program studi.',
+            ],
+        ];
 
-            $announcementsData = [
-                [
-                    'title' => 'Pendaftaran Peserta Seminar & Workshop Semester Berjalan Dibuka',
+        foreach ($announcementData as $data) {
+            $announcement = Announcement::withTrashed()->updateOrCreate(
+                ['title' => $data['title']],
+                $data + [
+                    'course_offering_id' => null,
+                    'event_id' => null,
+                    'cover_media_file_id' => null,
+                    'content' => $data['content'],
                     'scope' => 'program',
                     'status' => 'published',
-                    'is_pinned' => 1,
-                    'published_at' => $now->copy()->subDays(1),
-                    'content' => 'Diberitahukan kepada seluruh mahasiswa Program Studi Sistem Informasi bahwa pendaftaran kegiatan seminar dan workshop akademik telah dibuka. Peserta yang memenuhi syarat kehadiran akan memperoleh e-sertifikat kegiatan.',
+                    'expires_at' => null,
+                    'created_by' => $creator->id,
+                    'updated_by' => null,
                 ],
-                [
-                    'title' => 'Sosialisasi Pengisian KRS & Perwalian Akademik Mahasiswa Sistem Informasi',
-                    'scope' => 'program',
-                    'status' => 'published',
-                    'is_pinned' => 0,
-                    'published_at' => $now->copy()->subDays(3),
-                    'content' => 'Mahasiswa diimbau memperhatikan jadwal perwalian bersama dosen wali masing-masing serta memastikan tidak ada bentrok jadwal mata kuliah wajib maupun praktikum sebelum masa pengisian KRS berakhir.',
-                ],
-                [
-                    'title' => 'Panduan Penyusunan Proposal & Seminar Hasil Tugas Akhir / Skripsi',
-                    'scope' => 'program',
-                    'status' => 'published',
-                    'is_pinned' => 0,
-                    'published_at' => $now->copy()->subDays(5),
-                    'content' => 'Informasi terbaru terkait alur administrasi, kelengkapan berkas, dan jadwal pelaksanaan seminar proposal serta sidang tugas akhir bagi mahasiswa tingkat akhir telah diperbarui.',
-                ],
-            ];
-
-            foreach ($announcementsData as $row) {
-                $payload = [];
-                foreach ($row as $key => $val) {
-                    if (in_array($key, $announcementColumns, true)) {
-                        $payload[$key] = $val;
-                    }
-                }
-
-                if (in_array('created_at', $announcementColumns, true)) {
-                    $payload['created_at'] = $now;
-                }
-                if (in_array('updated_at', $announcementColumns, true)) {
-                    $payload['updated_at'] = $now;
-                }
-
-                if (isset($payload['title'])) {
-                    DB::table('announcements')->updateOrInsert(
-                        ['title' => $payload['title']],
-                        $payload
-                    );
-                }
+            );
+            if ($announcement->trashed()) {
+                $announcement->restore();
             }
         }
     }
