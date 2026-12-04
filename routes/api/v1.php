@@ -7,6 +7,9 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LearningMaterialController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MyClassController;
+use App\Http\Controllers\Api\V1\QuizAttemptController;
+use App\Http\Controllers\Api\V1\QuizController;
+use App\Http\Controllers\Api\V1\QuizQuestionController;
 use App\Http\Controllers\Api\V1\StudyProgramLookupController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\UserImportController;
@@ -45,6 +48,35 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::post('materials/{material}/archive', [LearningMaterialController::class, 'archive'])->name('materials.archive');
         Route::delete('materials/{material}/attachments/{media_file}', [LearningMaterialController::class, 'destroyAttachment'])
             ->name('materials.attachments.destroy');
+
+        Route::get('quizzes', [QuizController::class, 'index'])->name('quizzes.index');
+        Route::post('quizzes', [QuizController::class, 'store'])->middleware('throttle:uploads')->name('quizzes.store');
+    });
+
+    Route::get('quizzes/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');
+    Route::put('quizzes/{quiz}', [QuizController::class, 'update'])->name('quizzes.update');
+    Route::delete('quizzes/{quiz}', [QuizController::class, 'destroy'])->name('quizzes.destroy');
+    Route::post('quizzes/{quiz}/publish', [QuizController::class, 'publish'])->name('quizzes.publish');
+    Route::post('quizzes/{quiz}/close', [QuizController::class, 'close'])->name('quizzes.close');
+
+    Route::get('quizzes/{quiz}/questions', [QuizQuestionController::class, 'index'])->name('quizzes.questions.index');
+    Route::get('quizzes/{quiz}/questions/{question}', [QuizQuestionController::class, 'show'])->name('quizzes.questions.show');
+    Route::post('quizzes/{quiz}/questions', [QuizQuestionController::class, 'store'])
+        ->middleware('throttle:uploads')->name('quizzes.questions.store');
+    Route::put('quizzes/{quiz}/questions/{question}', [QuizQuestionController::class, 'update'])
+        ->middleware('throttle:uploads')->name('quizzes.questions.update');
+    Route::delete('quizzes/{quiz}/questions/{question}', [QuizQuestionController::class, 'destroy'])
+        ->name('quizzes.questions.destroy');
+
+    Route::middleware('role:mahasiswa')->group(function () {
+        Route::post('quizzes/{quiz}/attempts', [QuizAttemptController::class, 'start'])
+            ->name('quizzes.attempts.start');
+        Route::get('quiz-attempts/{quiz_attempt}', [QuizAttemptController::class, 'show'])
+            ->name('quiz-attempts.show');
+        Route::put('quiz-attempts/{quiz_attempt}/answers/{quiz_question}', [QuizAttemptController::class, 'saveAnswer'])
+            ->name('quiz-attempts.answers.update');
+        Route::post('quiz-attempts/{quiz_attempt}/submit', [QuizAttemptController::class, 'submit'])
+            ->name('quiz-attempts.submit');
     });
 
     // Manajemen pengguna (permission "manage users"; cakupan prodi diatur UserPolicy)

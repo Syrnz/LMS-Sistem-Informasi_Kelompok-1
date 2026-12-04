@@ -4,7 +4,7 @@
     $sessionStatusLabels = ['scheduled' => 'Terjadwal', 'open' => 'Dibuka', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'];
 @endphp
 
-<section class="{{ $sessionCard }}">
+<section id="class-sessions" class="{{ $sessionCard }} scroll-mt-6">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Pertemuan Kelas</h2>

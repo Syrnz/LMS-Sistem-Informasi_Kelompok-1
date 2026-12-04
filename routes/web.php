@@ -17,6 +17,7 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
@@ -41,6 +42,31 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::get('/media/{media_file}', [MediaController::class, 'download'])->name('media.download');
     Route::get('/tugas', [AssignmentController::class, 'index'])->middleware('role:dosen|mahasiswa')->name('assignments.index');
+    Route::get('/kuis', [QuizController::class, 'index'])->name('quizzes.index');
+
+    Route::prefix('kelas-saya/{course_offering}/kuis')->name('my-classes.quizzes.')->group(function () {
+        Route::get('/', [QuizController::class, 'classIndex'])->name('index');
+        Route::post('/', [QuizController::class, 'store'])->middleware('throttle:uploads')->name('store');
+        Route::get('/{quiz}', [QuizController::class, 'show'])->name('show');
+        Route::middleware('role:mahasiswa')->group(function () {
+            Route::post('/{quiz}/kerjakan', [QuizController::class, 'startAttempt'])->name('start');
+            Route::get('/{quiz}/kerjakan/{attempt}', [QuizController::class, 'takeAttempt'])->name('take');
+            Route::put('/{quiz}/kerjakan/{attempt}/soal/{question}', [QuizController::class, 'saveAnswer'])
+                ->name('answers.update');
+            Route::post('/{quiz}/kerjakan/{attempt}/kumpulkan', [QuizController::class, 'submitAttempt'])
+                ->name('submit');
+            Route::get('/{quiz}/hasil/{attempt}', [QuizController::class, 'result'])->name('result');
+        });
+        Route::put('/{quiz}', [QuizController::class, 'update'])->name('update');
+        Route::delete('/{quiz}', [QuizController::class, 'destroy'])->name('destroy');
+        Route::post('/{quiz}/terbitkan', [QuizController::class, 'publish'])->name('publish');
+        Route::post('/{quiz}/tutup', [QuizController::class, 'close'])->name('close');
+        Route::post('/{quiz}/soal', [QuizController::class, 'storeQuestion'])
+            ->middleware('throttle:uploads')->name('questions.store');
+        Route::put('/{quiz}/soal/{question}', [QuizController::class, 'updateQuestion'])
+            ->middleware('throttle:uploads')->name('questions.update');
+        Route::delete('/{quiz}/soal/{question}', [QuizController::class, 'destroyQuestion'])->name('questions.destroy');
+    });
 
     Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
 

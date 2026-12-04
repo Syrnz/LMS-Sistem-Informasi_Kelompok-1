@@ -9,7 +9,7 @@
             'dinilai' => 'Dinilai',
         ];
     @endphp
-    <section class="{{ $card }}">
+    <section id="class-assignments" class="{{ $card }} scroll-mt-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Tugas</h2>
