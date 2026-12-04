@@ -33,4 +33,18 @@ class CourseSection extends Model
             ->orderBy('created_at')
             ->orderBy('id');
     }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(Assignment::class, 'course_section_id')
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
+    public function quizzes(): HasMany
+    {
+        return $this->hasMany(Quiz::class, 'course_section_id')
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
 }

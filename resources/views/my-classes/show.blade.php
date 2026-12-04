@@ -26,6 +26,14 @@
                     <h2 class="mt-1 text-xl font-semibold text-gray-800 dark:text-white/90">{{ $item->course->name }}</h2>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $item->semester->name }} {{ $item->semester->academicYear?->name }} · {{ $item->course->credits }} SKS</p>
                 </div>
+                @if ($isLecturer || $isStudent)
+                    <nav aria-label="Navigasi kelas" class="mt-4 flex flex-wrap gap-2 border-t border-gray-200 pt-4 dark:border-gray-800">
+                        <a href="#learning-materials" class="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">Materi</a>
+                        <a href="#class-sessions" class="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">Presensi</a>
+                        <a href="#class-assignments" class="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">Tugas</a>
+                        <a href="{{ route('my-classes.quizzes.index', $item) }}" class="inline-flex rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white">Kuis</a>
+                    </nav>
+                @endif
                 <span class="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 dark:bg-white/10 dark:text-gray-300">{{ ucfirst($item->status) }}</span>
             </div>
             @if ($isLecturer && ! $isStudentPreview)
@@ -33,6 +41,9 @@
                     <a href="{{ route('my-classes.show', $item) }}?preview=student" class="inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Pratinjau sebagai Mahasiswa</a>
                     @if ($canManageSessions)
                         <a href="{{ route('my-classes.attendance-report.show', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Rekap presensi</a>
+                    @endif
+                    @if ($canViewAssignmentReport)
+                        <a href="{{ route('my-classes.assignment-report.show', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Rekap tugas</a>
                     @endif
                 </div>
             @endif
@@ -71,6 +82,11 @@
                 </table>
             </div>
         </section>
+
+        @php
+            $isStudent = $isStudent || $isStudentPreview;
+        @endphp
+        @include('assignments._class-list')
 
         @include('academic._class-sessions')
 
@@ -135,7 +151,7 @@
             </section>
         @endif
 
-        <section class="{{ $card }}">
+        <section id="learning-materials" class="{{ $card }} scroll-mt-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Bagian & Materi Pembelajaran</h2>

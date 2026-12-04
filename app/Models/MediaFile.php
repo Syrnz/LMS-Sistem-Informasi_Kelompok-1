@@ -38,4 +38,14 @@ class MediaFile extends Model
     {
         return $this->hasMany(MaterialAttachment::class);
     }
+
+    public function assignmentAttachments(): HasMany
+    {
+        return $this->hasMany(AssignmentAttachment::class);
+    }
+
+    public function submissionAttachments(): HasMany
+    {
+        return $this->hasMany(SubmissionAttachment::class);
+    }
 }

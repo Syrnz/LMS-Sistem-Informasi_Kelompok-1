@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcademicYearController;
+use App\Http\Controllers\Api\V1\AssignmentController;
 use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\ClassSessionController;
 use App\Http\Controllers\Api\V1\CourseController;
@@ -10,8 +11,13 @@ use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\MyAttendanceController;
 use App\Http\Controllers\Api\V1\OfferingLecturerController;
 use App\Http\Controllers\Api\V1\OfferingScheduleController;
+use App\Http\Controllers\Api\V1\QuizAttemptController;
+use App\Http\Controllers\Api\V1\QuizController;
+use App\Http\Controllers\Api\V1\QuizQuestionController;
 use App\Http\Controllers\Api\V1\SemesterController;
 use App\Http\Controllers\Api\V1\StudyProgramController;
+use App\Http\Controllers\Api\V1\SubmissionController;
+use App\Http\Controllers\Api\V1\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +45,8 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         ->name('course-offerings.attendance-report.export');
 
     Route::middleware('role:mahasiswa')->prefix('my-classes/{course_offering}')->group(function () {
+        Route::get('assignments', [AssignmentController::class, 'myClassIndex'])
+            ->name('my-classes.assignments.index');
         Route::get('attendance', [MyAttendanceController::class, 'show'])
             ->name('my-classes.attendance.show');
         Route::post('sessions/{class_session}/check-in', [MyAttendanceController::class, 'checkIn'])
@@ -55,6 +63,35 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::put('/{class_session}', [ClassSessionController::class, 'update'])->name('update');
         Route::delete('/{class_session}', [ClassSessionController::class, 'destroy'])->name('destroy');
         Route::post('/{class_session}/status', [ClassSessionController::class, 'status'])->name('status');
+    });
+
+    Route::get('course-offerings/{course_offering}/quizzes', [QuizController::class, 'index'])
+        ->name('course-offerings.quizzes.index');
+    Route::post('course-offerings/{course_offering}/quizzes', [QuizController::class, 'store'])
+        ->name('course-offerings.quizzes.store');
+    Route::get('quizzes/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');
+    Route::put('quizzes/{quiz}', [QuizController::class, 'update'])->name('quizzes.update');
+    Route::delete('quizzes/{quiz}', [QuizController::class, 'destroy'])->name('quizzes.destroy');
+    Route::post('quizzes/{quiz}/publish', [QuizController::class, 'publish'])->name('quizzes.publish');
+    Route::post('quizzes/{quiz}/close', [QuizController::class, 'close'])->name('quizzes.close');
+    Route::post('quizzes/{quiz}/questions/reorder', [QuizQuestionController::class, 'reorder'])
+        ->name('quizzes.questions.reorder');
+    Route::post('quizzes/{quiz}/questions', [QuizQuestionController::class, 'store'])
+        ->name('quizzes.questions.store');
+    Route::put('quiz-questions/{quiz_question}', [QuizQuestionController::class, 'update'])
+        ->name('quiz-questions.update');
+    Route::delete('quiz-questions/{quiz_question}', [QuizQuestionController::class, 'destroy'])
+        ->name('quiz-questions.destroy');
+
+    Route::middleware('role:mahasiswa')->group(function () {
+        Route::post('quizzes/{quiz}/attempts', [QuizAttemptController::class, 'start'])
+            ->name('quizzes.attempts.store');
+        Route::get('quiz-attempts/{quiz_attempt}', [QuizAttemptController::class, 'show'])
+            ->name('quiz-attempts.show');
+        Route::put('quiz-attempts/{quiz_attempt}/answers', [QuizAttemptController::class, 'saveAnswer'])
+            ->name('quiz-attempts.answers.update');
+        Route::post('quiz-attempts/{quiz_attempt}/submit', [QuizAttemptController::class, 'submit'])
+            ->name('quiz-attempts.submit');
     });
 
     Route::middleware('can:manage academic data')->group(function () {
@@ -82,6 +119,30 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::put('course-offerings/{course_offering}/enrollments/{enrollment}', [EnrollmentController::class, 'update'])->name('course-offerings.enrollments.update');
         Route::delete('course-offerings/{course_offering}/enrollments/{enrollment}', [EnrollmentController::class, 'destroy'])->name('course-offerings.enrollments.destroy');
     });
+
+    Route::prefix('course-offerings/{course_offering}/assignments')->name('course-offerings.assignments.')->group(function () {
+        Route::get('/', [AssignmentController::class, 'index'])->name('index');
+        Route::post('/', [AssignmentController::class, 'store'])->name('store');
+    });
+    Route::get('assignments/{assignment}/my-submission', [SubmissionController::class, 'show'])
+        ->middleware('role:mahasiswa')->name('assignments.my-submission');
+    Route::post('assignments/{assignment}/submissions', [SubmissionController::class, 'store'])
+        ->middleware(['role:mahasiswa', 'throttle:uploads'])->name('assignments.submissions.store');
+    Route::get('assignments/{assignment}/submissions', [SubmissionGradingController::class, 'index'])
+        ->name('assignments.submissions.index');
+    Route::put('assignments/{assignment}/submissions/grades', [SubmissionGradingController::class, 'gradeMany'])
+        ->name('assignments.submissions.grades');
+    Route::get('assignment-submissions/{assignment_submission}', [SubmissionGradingController::class, 'show'])
+        ->name('assignment-submissions.show');
+    Route::put('assignment-submissions/{assignment_submission}/grade', [SubmissionGradingController::class, 'grade'])
+        ->name('assignment-submissions.grade');
+    Route::get('course-offerings/{course_offering}/assignment-report', [SubmissionGradingController::class, 'report'])
+        ->name('course-offerings.assignment-report.index');
+    Route::get('course-offerings/{course_offering}/assignment-report.csv', [SubmissionGradingController::class, 'exportReport'])
+        ->name('course-offerings.assignment-report.export');
+    Route::post('assignments/{assignment}/publish', [AssignmentController::class, 'publish'])->name('assignments.publish');
+    Route::post('assignments/{assignment}/unpublish', [AssignmentController::class, 'unpublish'])->name('assignments.unpublish');
+    Route::apiResource('assignments', AssignmentController::class)->only(['show', 'update', 'destroy']);
 
     // GET /study-programs (daftar untuk dropdown) sudah ada di v1.php, jadi tanpa index di sini.
     Route::middleware('can:manage study programs')->group(function () {

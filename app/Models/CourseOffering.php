@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[Fillable(['course_id', 'semester_id', 'class_code', 'capacity', 'delivery_mode', 'status'])]
 class CourseOffering extends Model
@@ -51,5 +52,15 @@ class CourseOffering extends Model
     public function sections(): HasMany
     {
         return $this->hasMany(CourseSection::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function assignments(): HasManyThrough
+    {
+        return $this->hasManyThrough(Assignment::class, CourseSection::class);
+    }
+
+    public function quizzes(): HasManyThrough
+    {
+        return $this->hasManyThrough(Quiz::class, CourseSection::class);
     }
 }

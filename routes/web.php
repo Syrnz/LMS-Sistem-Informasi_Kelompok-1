@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
+use App\Http\Controllers\Web\AssignmentController;
+use App\Http\Controllers\Web\AssignmentReportController;
+use App\Http\Controllers\Web\AssignmentSubmissionController;
 use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
@@ -14,6 +17,9 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\QuizController;
+use App\Http\Controllers\Web\QuizGradingController;
+use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +42,41 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::get('/media/{media_file}', [MediaController::class, 'download'])->name('media.download');
+    Route::get('/tugas', [AssignmentController::class, 'index'])->middleware('role:dosen|mahasiswa')->name('assignments.index');
+    Route::get('/kuis', [QuizController::class, 'index'])->name('quizzes.index');
+
+    Route::prefix('kelas-saya/{course_offering}/kuis')->name('my-classes.quizzes.')->group(function () {
+        Route::get('/', [QuizController::class, 'classIndex'])->name('index');
+        Route::post('/', [QuizController::class, 'store'])->middleware('throttle:uploads')->name('store');
+        Route::get('/{quiz}', [QuizController::class, 'show'])->name('show');
+        Route::middleware('role:mahasiswa')->group(function () {
+            Route::post('/{quiz}/kerjakan', [QuizController::class, 'startAttempt'])->name('start');
+            Route::get('/{quiz}/kerjakan/{attempt}', [QuizController::class, 'takeAttempt'])->name('take');
+            Route::put('/{quiz}/kerjakan/{attempt}/soal/{question}', [QuizController::class, 'saveAnswer'])
+                ->name('answers.update');
+            Route::post('/{quiz}/kerjakan/{attempt}/kumpulkan', [QuizController::class, 'submitAttempt'])
+                ->name('submit');
+            Route::get('/{quiz}/hasil/{attempt}', [QuizController::class, 'result'])->name('result');
+        });
+        Route::put('/{quiz}', [QuizController::class, 'update'])->name('update');
+        Route::delete('/{quiz}', [QuizController::class, 'destroy'])->name('destroy');
+        Route::post('/{quiz}/terbitkan', [QuizController::class, 'publish'])->name('publish');
+        Route::post('/{quiz}/tutup', [QuizController::class, 'close'])->name('close');
+        Route::post('/{quiz}/soal', [QuizController::class, 'storeQuestion'])
+            ->middleware('throttle:uploads')->name('questions.store');
+        Route::put('/{quiz}/soal/{question}', [QuizController::class, 'updateQuestion'])
+            ->middleware('throttle:uploads')->name('questions.update');
+        Route::delete('/{quiz}/soal/{question}', [QuizController::class, 'destroyQuestion'])->name('questions.destroy');
+
+        Route::middleware('role:dosen|admin_prodi|super_admin')->prefix('/{quiz}/penilaian')->name('grading.')->group(function () {
+            Route::get('/', [QuizGradingController::class, 'index'])->name('index');
+            Route::get('/rekap', [QuizGradingController::class, 'report'])->name('report');
+            Route::get('/rekap.csv', [QuizGradingController::class, 'downloadCsv'])->name('report.csv');
+            Route::get('/{quiz_attempt}', [QuizGradingController::class, 'showAttempt'])->name('show');
+            Route::put('/{quiz_attempt}/jawab/{quiz_answer}', [QuizGradingController::class, 'gradeAnswer'])->name('grade');
+            Route::put('/{quiz_attempt}/massal', [QuizGradingController::class, 'gradeMany'])->name('grade-many');
+        });
+    });
 
     Route::view('/dashboard', 'dashboard.index', ['title' => 'Dashboard'])->name('dashboard');
 
@@ -46,6 +87,22 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
 
     Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
         Route::get('/', [MyClassController::class, 'index'])->name('index');
+        Route::get('/{course_offering}/kuis', [QuizController::class, 'classIndex'])->name('quizzes.index');
+        Route::get('/{course_offering}/kuis/{quiz}', [QuizAttemptController::class, 'info'])
+            ->middleware('role:mahasiswa')->name('quizzes.show');
+        Route::post('/{course_offering}/kuis/{quiz}/mulai', [QuizAttemptController::class, 'start'])
+            ->middleware('role:mahasiswa')->name('quizzes.attempts.start');
+        Route::get('/{course_offering}/kuis/{quiz}/kerjakan/{quiz_attempt}', [QuizAttemptController::class, 'show'])
+            ->middleware('role:mahasiswa')->name('quizzes.attempts.show');
+        Route::post('/{course_offering}/kuis', [QuizController::class, 'store'])->middleware('role:dosen')->name('quizzes.store');
+        Route::put('/{course_offering}/kuis/{quiz}', [QuizController::class, 'update'])->middleware('role:dosen')->name('quizzes.update');
+        Route::delete('/{course_offering}/kuis/{quiz}', [QuizController::class, 'destroy'])->middleware('role:dosen')->name('quizzes.destroy');
+        Route::post('/{course_offering}/kuis/{quiz}/terbitkan', [QuizController::class, 'publish'])->middleware('role:dosen')->name('quizzes.publish');
+        Route::post('/{course_offering}/kuis/{quiz}/tutup', [QuizController::class, 'close'])->middleware('role:dosen')->name('quizzes.close');
+        Route::post('/{course_offering}/kuis/{quiz}/soal', [QuizController::class, 'storeQuestion'])->middleware('role:dosen')->name('quizzes.questions.store');
+        Route::post('/{course_offering}/kuis/{quiz}/soal/urutkan', [QuizController::class, 'reorderQuestions'])->middleware('role:dosen')->name('quizzes.questions.reorder');
+        Route::put('/{course_offering}/kuis/{quiz}/soal/{quiz_question}', [QuizController::class, 'updateQuestion'])->middleware('role:dosen')->name('quizzes.questions.update');
+        Route::delete('/{course_offering}/kuis/{quiz}/soal/{quiz_question}', [QuizController::class, 'destroyQuestion'])->middleware('role:dosen')->name('quizzes.questions.destroy');
         Route::middleware('role:mahasiswa')->get('/{course_offering}/riwayat-presensi', [MyAttendanceController::class, 'show'])
             ->name('my-attendance.show');
         Route::middleware('role:dosen')->prefix('{course_offering}')->name('attendance-report.')->group(function () {
@@ -53,6 +110,18 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::get('/rekap-presensi.csv', [AttendanceReportController::class, 'download'])->name('download');
         });
         Route::get('/{course_offering}', [MyClassController::class, 'show'])->name('show');
+
+        Route::prefix('{course_offering}/tugas')->name('assignments.')->group(function () {
+            Route::get('/{assignment}', [AssignmentSubmissionController::class, 'show'])
+                ->middleware('role:mahasiswa')->name('show');
+            Route::post('/{assignment}/kumpulkan', [AssignmentSubmissionController::class, 'store'])
+                ->middleware(['role:mahasiswa', 'throttle:uploads'])->name('submit');
+            Route::post('/', [AssignmentController::class, 'store'])->middleware('role:dosen')->name('store');
+            Route::put('/{assignment}', [AssignmentController::class, 'update'])->middleware('role:dosen')->name('update');
+            Route::delete('/{assignment}', [AssignmentController::class, 'destroy'])->middleware('role:dosen')->name('destroy');
+            Route::post('/{assignment}/terbitkan', [AssignmentController::class, 'publish'])->middleware('role:dosen')->name('publish');
+            Route::post('/{assignment}/tarik', [AssignmentController::class, 'unpublish'])->middleware('role:dosen')->name('unpublish');
+        });
 
         Route::prefix('{course_offering}')->group(function () {
             Route::post('/sessions/{class_session}/check-in', [MyAttendanceController::class, 'checkIn'])
@@ -94,6 +163,19 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::post('/materi/{material}/arsipkan', [LearningMaterialController::class, 'archive'])->name('materials.archive');
             Route::delete('/materi/{material}/lampiran/{media_file}', [LearningMaterialController::class, 'destroyAttachment'])
                 ->name('materials.attachments.destroy');
+        });
+    });
+
+    Route::middleware('role:dosen|admin_prodi|super_admin')->prefix('kelas-saya/{course_offering}')->group(function () {
+        Route::get('/rekap-tugas', [AssignmentReportController::class, 'show'])->name('my-classes.assignment-report.show');
+        Route::get('/rekap-tugas.csv', [AssignmentReportController::class, 'download'])->name('my-classes.assignment-report.download');
+        Route::get('/rekap-kuis', [QuizGradingController::class, 'offeringReport'])->name('my-classes.quizzes-report.show');
+        Route::get('/rekap-kuis.csv', [QuizGradingController::class, 'offeringDownloadCsv'])->name('my-classes.quizzes-report.download');
+        Route::prefix('tugas/{assignment}/penilaian')->name('my-classes.submissions.')->group(function () {
+            Route::get('/', [SubmissionGradingController::class, 'index'])->name('index');
+            Route::put('/massal', [SubmissionGradingController::class, 'gradeMany'])->name('grade-many');
+            Route::get('/pengumpulan/{assignment_submission}', [SubmissionGradingController::class, 'show'])->name('show');
+            Route::put('/pengumpulan/{assignment_submission}', [SubmissionGradingController::class, 'grade'])->name('grade');
         });
     });
 
