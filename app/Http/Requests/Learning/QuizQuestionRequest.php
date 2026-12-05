@@ -39,9 +39,9 @@ class QuizQuestionRequest extends FormRequest
         $asset = config('lms.purposes.quiz_asset');
 
         return [
-            'question_text' => [$updating ? 'sometimes' : 'required', 'required', 'string', 'max:20000'],
-            'question_type' => [$updating ? 'sometimes' : 'required', 'required', Rule::in(QuizQuestion::TYPES)],
-            'points' => [$updating ? 'sometimes' : 'required', 'required', 'numeric', 'gt:0', 'max:9999.99', 'decimal:0,2'],
+            'question_text' => [...($updating ? ['sometimes'] : []), 'required', 'string', 'max:20000'],
+            'question_type' => [...($updating ? ['sometimes'] : []), 'required', Rule::in(QuizQuestion::TYPES)],
+            'points' => [...($updating ? ['sometimes'] : []), 'required', 'numeric', 'gt:0', 'max:9999.99', 'decimal:0,2'],
             'position' => ['sometimes', 'integer', 'min:0'],
             'options' => ['sometimes', 'array', 'max:10'],
             'options.*.text' => ['nullable', 'string', 'max:2000'],

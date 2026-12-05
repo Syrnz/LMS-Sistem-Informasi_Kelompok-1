@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Requests\Learning\QuizQuestionRequest;
+use App\Http\Requests\Learning\ReorderQuizQuestionsRequest;
 use App\Http\Resources\QuizQuestionResource;
 use App\Models\Quiz;
 use App\Models\QuizQuestion;
@@ -54,6 +55,13 @@ class QuizQuestionController extends ApiController
         $offering = $quiz->section?->courseOffering;
         abort_unless($offering !== null, 404);
         $this->questions->delete($offering, $quiz, $question, $request->user());
+
+        return $this->noContent();
+    }
+
+    public function reorder(ReorderQuizQuestionsRequest $request, Quiz $quiz): JsonResponse
+    {
+        $this->questions->reorder($quiz, $request->validated('ordered_ids'), $request->user());
 
         return $this->noContent();
     }

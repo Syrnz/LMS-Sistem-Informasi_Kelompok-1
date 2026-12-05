@@ -14,7 +14,7 @@ class ReorderQuizQuestionsRequest extends FormRequest
 
         return $quiz instanceof Quiz
             && $quiz->section !== null
-            && Gate::allows('manageContent', $quiz->section->courseOffering);
+            && Gate::allows('manageQuizzes', $quiz->section->courseOffering);
     }
 
     public function rules(): array

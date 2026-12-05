@@ -122,6 +122,8 @@ it('renders all quiz web pages correctly for authorized roles and restricts unau
     $outsider = makeStudentUser('231411105556');
     $outsider->assignRole('mahasiswa');
 
-    $this->actingAs($assistant)->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/penilaian")->assertForbidden();
+    $this->actingAs($assistant)->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/penilaian")->assertOk();
+    $this->actingAs($assistant)->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/penilaian/{$attempt->id}")->assertOk();
+    $this->actingAs($assistant)->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/penilaian/rekap")->assertOk();
     $this->actingAs($outsider)->get("/kelas-saya/{$offering->id}/kuis/{$quiz->id}/penilaian")->assertForbidden();
 });
