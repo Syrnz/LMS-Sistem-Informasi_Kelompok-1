@@ -29,7 +29,7 @@ class QuizGradingService
         $quiz->loadMissing('section.courseOffering');
         $offering = $quiz->section->courseOffering;
         abort_unless($offering !== null, 404);
-        Gate::forUser($actor)->authorize('manageGrading', $offering);
+        Gate::forUser($actor)->authorize('viewSubmissions', $offering);
 
         $query = QuizAttempt::query()
             ->where('quiz_id', $quiz->id)

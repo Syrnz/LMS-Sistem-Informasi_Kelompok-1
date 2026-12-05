@@ -24,7 +24,7 @@ class QuizReportService
     {
         $quiz->loadMissing('section.courseOffering', 'questions.options');
         $offering = $this->offering($quiz);
-        Gate::forUser($actor)->authorize('manageGrading', $offering);
+        Gate::forUser($actor)->authorize('viewSubmissions', $offering);
 
         $query = $this->studentQueryForQuiz($offering, $quiz);
 
@@ -142,7 +142,7 @@ class QuizReportService
      */
     public function forOffering(CourseOffering $offering, array $filters, User $actor): array
     {
-        Gate::forUser($actor)->authorize('manageGrading', $offering);
+        Gate::forUser($actor)->authorize('viewSubmissions', $offering);
 
         $quizRows = DB::table('quizzes')
             ->join('course_sections', 'course_sections.id', '=', 'quizzes.course_section_id')
@@ -260,7 +260,7 @@ class QuizReportService
     {
         $quiz->loadMissing('section.courseOffering.course');
         $offering = $this->offering($quiz);
-        Gate::forUser($actor)->authorize('manageGrading', $offering);
+        Gate::forUser($actor)->authorize('viewSubmissions', $offering);
         $participantCount = $this->studentQueryForQuiz($offering, $quiz)->count();
         if ($participantCount > 5000) {
             throw ValidationException::withMessages(['report' => 'Jumlah peserta terlalu banyak untuk ekspor CSV.']);
@@ -320,7 +320,7 @@ class QuizReportService
      */
     public function csvForOffering(CourseOffering $offering, User $actor, array $filters = []): array
     {
-        Gate::forUser($actor)->authorize('manageGrading', $offering);
+        Gate::forUser($actor)->authorize('viewSubmissions', $offering);
         $participantCount = $this->studentQueryForOffering($offering)->count();
         if ($participantCount > 5000) {
             throw ValidationException::withMessages(['report' => 'Jumlah peserta melebihi batas ekspor CSV.']);

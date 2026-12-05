@@ -179,6 +179,47 @@ class QuizQuestionService
         $this->cleanupUnattached($removed, $actor);
     }
 
+    /** @param array<int, string> $orderedIds */
+    public function reorder(Quiz $quiz, array $orderedIds, User $actor): void
+    {
+        $offering = $quiz->section?->courseOffering;
+        abort_unless($offering !== null, 404);
+        Gate::forUser($actor)->authorize('manageQuizzes', $offering);
+
+        DB::transaction(function () use ($quiz, $offering, $orderedIds, $actor) {
+            $offering = CourseOffering::query()->lockForUpdate()->findOrFail($offering->id);
+            Gate::forUser($actor)->authorize('manageQuizzes', $offering);
+            $quiz = $this->managedQuiz($quiz, $offering)->lockForUpdate()->firstOrFail();
+            $this->assertNoAttempts($quiz);
+            $questions = $quiz->questions()->lockForUpdate()->get(['id', 'position']);
+            $currentIds = $questions->pluck('id')->all();
+
+            if (count($orderedIds) !== count(array_unique($orderedIds))
+                || count($orderedIds) !== count($currentIds)
+                || array_diff($orderedIds, $currentIds) !== []
+                || array_diff($currentIds, $orderedIds) !== []) {
+                throw ValidationException::withMessages([
+                    'ordered_ids' => 'Urutan harus memuat setiap soal kuis ini tepat satu kali.',
+                ]);
+            }
+
+            $old = $questions->sortBy('position')->pluck('id')->values()->all();
+
+            foreach ($orderedIds as $position => $id) {
+                $quiz->questions()->whereKey($id)->update(['position' => $position + 1]);
+            }
+
+            $this->audit->log(
+                'quiz_question.reordered',
+                'learning',
+                $quiz,
+                ['ordered_ids' => $old],
+                ['ordered_ids' => $orderedIds],
+                $actor->id,
+            );
+        });
+    }
+
     private function managedQuiz(Quiz $quiz, CourseOffering $offering): Builder
     {
         return Quiz::query()
