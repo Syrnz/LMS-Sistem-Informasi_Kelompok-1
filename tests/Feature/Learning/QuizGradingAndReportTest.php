@@ -10,6 +10,7 @@ use App\Services\Learning\QuizGradingService;
 use App\Services\Learning\QuizQuestionService;
 use App\Services\Learning\QuizReportService;
 use App\Services\Learning\QuizService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -184,6 +185,7 @@ it('supports bulk grading and report CSV generation safely', function () {
     $report = app(QuizReportService::class)->forQuiz($quiz, [], $lecturer);
     expect($report['rows'])->not->toBeEmpty();
 
+    $this->travelTo(CarbonImmutable::parse('2026-12-04 12:00:00', 'Asia/Jakarta'));
     $csv = app(QuizReportService::class)->csvForQuiz($quiz, $lecturer);
     expect($csv['content'])->toContain("\xEF\xBB\xBF")
         ->and($csv['content'])->toContain('NIM')

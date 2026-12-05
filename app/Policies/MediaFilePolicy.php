@@ -58,52 +58,7 @@ class MediaFilePolicy
 
     private function canAccessQuizAsset(User $user, MediaFile $media): bool
     {
-        $query = DB::table('quiz_questions')
-            ->join('quizzes', 'quizzes.id', '=', 'quiz_questions.quiz_id')
-            ->join('course_sections', 'course_sections.id', '=', 'quizzes.course_section_id')
-            ->join('course_offerings', 'course_offerings.id', '=', 'course_sections.course_offering_id')
-            ->join('courses', 'courses.id', '=', 'course_offerings.course_id')
-            ->where('quiz_questions.media_file_id', $media->id)
-            ->whereIn('quizzes.status', ['published', 'closed']);
-
-        if ($user->hasRole('mahasiswa')) {
-            if (! $user->student) {
-                return false;
-            }
-
-            return $query
-                ->where('course_offerings.status', 'active')
-                ->whereExists(fn (Builder $enrollment) => $enrollment
-                    ->selectRaw('1')
-                    ->from('enrollments')
-                    ->whereColumn('enrollments.course_offering_id', 'course_offerings.id')
-                    ->where('enrollments.student_id', $user->student->id)
-                    ->where('enrollments.status', 'active'))
-                ->exists();
-        }
-
-        if ($user->hasRole('dosen') && $user->lecturer) {
-            return $query
-                ->whereExists(fn (Builder $assignment) => $assignment
-                    ->selectRaw('1')
-                    ->from('offering_lecturers')
-                    ->whereColumn('offering_lecturers.course_offering_id', 'course_offerings.id')
-                    ->where('offering_lecturers.lecturer_id', $user->lecturer->id)
-                    ->whereIn('offering_lecturers.teaching_role', ['coordinator', 'lecturer']))
-                ->exists();
-        }
-
-        if (! $user->hasRole('admin_prodi')) {
-            return false;
-        }
-
-        return $query
-            ->whereExists(fn (Builder $scope) => $scope
-                ->selectRaw('1')
-                ->from('user_study_programs')
-                ->whereColumn('user_study_programs.study_program_id', 'courses.study_program_id')
-                ->where('user_study_programs.user_id', $user->id))
-            ->exists();
+        return $this->canAccessAttachedQuizImage($user, $media);
     }
 
     private function isOwnerOrSuperAdmin(User $user, MediaFile $media): bool
@@ -323,23 +278,8 @@ class MediaFilePolicy
                 continue;
             }
 
-            if ($user->hasRole('dosen') && $user->lecturer !== null) {
-                if ($offering->offeringLecturers()->where('lecturer_id', $user->lecturer->id)->exists()) {
-                    return true;
-                }
-
-                continue;
-            }
-
-            if ($user->hasRole('admin_prodi')) {
-                $programId = DB::table('courses')->where('id', $offering->course_id)->value('study_program_id');
-
-                if ($programId !== null && DB::table('user_study_programs')
-                    ->where('user_id', $user->id)
-                    ->where('study_program_id', $programId)
-                    ->exists()) {
-                    return true;
-                }
+            if ($user->can('manageQuizzes', $offering)) {
+                return true;
             }
         }
 

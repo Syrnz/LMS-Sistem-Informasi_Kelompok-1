@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Learning\QuizAnswerRequest;
 use App\Http\Requests\Learning\QuizQuestionRequest;
 use App\Http\Requests\Learning\QuizRequest;
+use App\Http\Requests\Learning\ReorderQuizQuestionsRequest;
 use App\Models\CourseOffering;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
@@ -47,13 +48,15 @@ class QuizController extends Controller
             return view('quizzes.student-index', ['title' => 'Kuis', 'quizzes' => $quizzes]);
         }
 
+        $offerings = $this->quizzes->availableOfferings($user);
+        $offeringIds = $offerings->modelKeys();
         $pendingGrading = Quiz::query()
+            ->whereHas('section', fn ($sections) => $sections->whereIn('course_offering_id', $offeringIds))
             ->whereHas('attempts', fn ($q) => $q->where('status', 'submitted'))
             ->withCount(['attempts as pending_count' => fn ($q) => $q->where('status', 'submitted')])
             ->get();
 
         $filters = $request->validate(['course_offering_id' => ['nullable', 'uuid']]);
-        $offerings = $this->quizzes->availableOfferings($user);
         $selectedOffering = null;
         $items = collect();
 
@@ -292,6 +295,17 @@ class QuizController extends Controller
         $this->questions->delete($course_offering, $quiz, $question, $request->user());
 
         return back()->with('status', 'Soal berhasil dihapus.');
+    }
+
+    public function reorderQuestions(
+        ReorderQuizQuestionsRequest $request,
+        CourseOffering $course_offering,
+        Quiz $quiz,
+    ): RedirectResponse {
+        $this->assertBelongsToOffering($course_offering, $quiz);
+        $this->questions->reorder($quiz, $request->validated('ordered_ids'), $request->user());
+
+        return back()->with('status', 'Urutan soal berhasil diperbarui.');
     }
 
     private function assertBelongsToOffering(CourseOffering $offering, Quiz $quiz): void

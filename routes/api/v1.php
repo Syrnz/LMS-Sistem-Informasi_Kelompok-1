@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MyClassController;
 use App\Http\Controllers\Api\V1\QuizAttemptController;
 use App\Http\Controllers\Api\V1\QuizController;
+use App\Http\Controllers\Api\V1\QuizGradingController;
 use App\Http\Controllers\Api\V1\QuizQuestionController;
 use App\Http\Controllers\Api\V1\StudyProgramLookupController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -61,12 +62,31 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
 
     Route::get('quizzes/{quiz}/questions', [QuizQuestionController::class, 'index'])->name('quizzes.questions.index');
     Route::get('quizzes/{quiz}/questions/{question}', [QuizQuestionController::class, 'show'])->name('quizzes.questions.show');
+    Route::post('quizzes/{quiz}/questions/reorder', [QuizQuestionController::class, 'reorder'])
+        ->name('quizzes.questions.reorder');
     Route::post('quizzes/{quiz}/questions', [QuizQuestionController::class, 'store'])
         ->middleware('throttle:uploads')->name('quizzes.questions.store');
     Route::put('quizzes/{quiz}/questions/{question}', [QuizQuestionController::class, 'update'])
         ->middleware('throttle:uploads')->name('quizzes.questions.update');
     Route::delete('quizzes/{quiz}/questions/{question}', [QuizQuestionController::class, 'destroy'])
         ->name('quizzes.questions.destroy');
+
+    Route::get('quizzes/{quiz}/grading/attempts', [QuizGradingController::class, 'index'])
+        ->name('quizzes.grading.attempts.index');
+    Route::get('quizzes/{quiz}/grading/attempts/{quiz_attempt}', [QuizGradingController::class, 'showAttempt'])
+        ->name('quizzes.grading.attempts.show');
+    Route::put('quizzes/{quiz}/grading/attempts/{quiz_attempt}/answers/{quiz_answer}', [QuizGradingController::class, 'gradeAnswer'])
+        ->name('quizzes.grading.answers.grade');
+    Route::put('quizzes/{quiz}/grading/attempts/{quiz_attempt}/grades', [QuizGradingController::class, 'gradeMany'])
+        ->name('quizzes.grading.attempts.grade-many');
+    Route::get('quizzes/{quiz}/grading/report', [QuizGradingController::class, 'report'])
+        ->name('quizzes.grading.report');
+    Route::get('quizzes/{quiz}/grading/report.csv', [QuizGradingController::class, 'exportReport'])
+        ->name('quizzes.grading.report.export');
+    Route::get('course-offerings/{course_offering}/quiz-report', [QuizGradingController::class, 'offeringReport'])
+        ->name('course-offerings.quiz-report.index');
+    Route::get('course-offerings/{course_offering}/quiz-report.csv', [QuizGradingController::class, 'exportOfferingReport'])
+        ->name('course-offerings.quiz-report.export');
 
     Route::middleware('role:mahasiswa')->group(function () {
         Route::post('quizzes/{quiz}/attempts', [QuizAttemptController::class, 'start'])

@@ -20,7 +20,6 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
-use App\Http\Controllers\Web\QuizAttemptController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
 use App\Http\Controllers\Web\SubmissionGradingController;
@@ -66,13 +65,14 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::delete('/{quiz}', [QuizController::class, 'destroy'])->name('destroy');
         Route::post('/{quiz}/terbitkan', [QuizController::class, 'publish'])->name('publish');
         Route::post('/{quiz}/tutup', [QuizController::class, 'close'])->name('close');
+        Route::post('/{quiz}/soal/urutkan', [QuizController::class, 'reorderQuestions'])->name('questions.reorder');
         Route::post('/{quiz}/soal', [QuizController::class, 'storeQuestion'])
             ->middleware('throttle:uploads')->name('questions.store');
         Route::put('/{quiz}/soal/{question}', [QuizController::class, 'updateQuestion'])
             ->middleware('throttle:uploads')->name('questions.update');
         Route::delete('/{quiz}/soal/{question}', [QuizController::class, 'destroyQuestion'])->name('questions.destroy');
 
-        Route::middleware('role:dosen|admin_prodi|super_admin')->prefix('/{quiz}/penilaian')->name('grading.')->group(function () {
+        Route::prefix('/{quiz}/penilaian')->name('grading.')->group(function () {
             Route::get('/', [QuizGradingController::class, 'index'])->name('index');
             Route::get('/rekap', [QuizGradingController::class, 'report'])->name('report');
             Route::get('/rekap.csv', [QuizGradingController::class, 'downloadCsv'])->name('report.csv');
@@ -93,22 +93,6 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
 
     Route::middleware('role:dosen|mahasiswa')->prefix('kelas-saya')->name('my-classes.')->group(function () {
         Route::get('/', [MyClassController::class, 'index'])->name('index');
-        Route::get('/{course_offering}/kuis', [QuizController::class, 'classIndex'])->name('quizzes.index');
-        Route::get('/{course_offering}/kuis/{quiz}', [QuizAttemptController::class, 'info'])
-            ->middleware('role:mahasiswa')->name('quizzes.show');
-        Route::post('/{course_offering}/kuis/{quiz}/mulai', [QuizAttemptController::class, 'start'])
-            ->middleware('role:mahasiswa')->name('quizzes.attempts.start');
-        Route::get('/{course_offering}/kuis/{quiz}/kerjakan/{quiz_attempt}', [QuizAttemptController::class, 'show'])
-            ->middleware('role:mahasiswa')->name('quizzes.attempts.show');
-        Route::post('/{course_offering}/kuis', [QuizController::class, 'store'])->middleware('role:dosen')->name('quizzes.store');
-        Route::put('/{course_offering}/kuis/{quiz}', [QuizController::class, 'update'])->middleware('role:dosen')->name('quizzes.update');
-        Route::delete('/{course_offering}/kuis/{quiz}', [QuizController::class, 'destroy'])->middleware('role:dosen')->name('quizzes.destroy');
-        Route::post('/{course_offering}/kuis/{quiz}/terbitkan', [QuizController::class, 'publish'])->middleware('role:dosen')->name('quizzes.publish');
-        Route::post('/{course_offering}/kuis/{quiz}/tutup', [QuizController::class, 'close'])->middleware('role:dosen')->name('quizzes.close');
-        Route::post('/{course_offering}/kuis/{quiz}/soal', [QuizController::class, 'storeQuestion'])->middleware('role:dosen')->name('quizzes.questions.store');
-        Route::post('/{course_offering}/kuis/{quiz}/soal/urutkan', [QuizController::class, 'reorderQuestions'])->middleware('role:dosen')->name('quizzes.questions.reorder');
-        Route::put('/{course_offering}/kuis/{quiz}/soal/{quiz_question}', [QuizController::class, 'updateQuestion'])->middleware('role:dosen')->name('quizzes.questions.update');
-        Route::delete('/{course_offering}/kuis/{quiz}/soal/{quiz_question}', [QuizController::class, 'destroyQuestion'])->middleware('role:dosen')->name('quizzes.questions.destroy');
         Route::middleware('role:mahasiswa')->get('/{course_offering}/riwayat-presensi', [MyAttendanceController::class, 'show'])
             ->name('my-attendance.show');
         Route::middleware('role:dosen')->prefix('{course_offering}')->name('attendance-report.')->group(function () {

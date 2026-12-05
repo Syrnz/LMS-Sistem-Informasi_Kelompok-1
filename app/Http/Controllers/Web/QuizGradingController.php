@@ -11,6 +11,7 @@ use App\Services\Learning\QuizGradingService;
 use App\Services\Learning\QuizReportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -38,6 +39,7 @@ class QuizGradingController extends Controller
     {
         $this->assertBelongsToOffering($course_offering, $quiz);
         abort_unless($quiz_attempt->quiz_id === $quiz->id, 404);
+        Gate::forUser($request->user())->authorize('viewSubmissions', $course_offering);
         $quiz_attempt->load(['student.user', 'quiz.questions.options', 'answers.question', 'answers.grader']);
 
         return view('quizzes.grading.show', [
