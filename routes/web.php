@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Web\Admin\AnnouncementController;
 use App\Http\Controllers\Web\Admin\EventController;
+use App\Http\Controllers\Web\Admin\GradeScaleController;
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
+use App\Http\Controllers\Web\AssessmentItemController;
 use App\Http\Controllers\Web\AssignmentController;
 use App\Http\Controllers\Web\AssignmentReportController;
 use App\Http\Controllers\Web\AssignmentSubmissionController;
@@ -161,6 +163,12 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/rekap-tugas.csv', [AssignmentReportController::class, 'download'])->name('my-classes.assignment-report.download');
         Route::get('/rekap-kuis', [QuizGradingController::class, 'offeringReport'])->name('my-classes.quizzes-report.show');
         Route::get('/rekap-kuis.csv', [QuizGradingController::class, 'offeringDownloadCsv'])->name('my-classes.quizzes-report.download');
+        Route::prefix('komponen-nilai')->name('my-classes.assessment-items.')->group(function () {
+            Route::get('/', [AssessmentItemController::class, 'index'])->name('index');
+            Route::post('/', [AssessmentItemController::class, 'store'])->name('store');
+            Route::put('/{assessment_item}', [AssessmentItemController::class, 'update'])->name('update');
+            Route::delete('/{assessment_item}', [AssessmentItemController::class, 'destroy'])->name('destroy');
+        });
         Route::prefix('tugas/{assignment}/penilaian')->name('my-classes.submissions.')->group(function () {
             Route::get('/', [SubmissionGradingController::class, 'index'])->name('index');
             Route::put('/massal', [SubmissionGradingController::class, 'gradeMany'])->name('grade-many');
@@ -194,6 +202,11 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::middleware('can:manage users')->name('admin.users.')->group(function () {
         Route::get('/admin/mahasiswa', [AdminUserController::class, 'index'])->defaults('role', 'mahasiswa')->name('students');
         Route::get('/admin/dosen', [AdminUserController::class, 'index'])->defaults('role', 'dosen')->name('lecturers');
+    });
+
+    Route::middleware('can:manage study programs')->prefix('admin/skala-nilai')->name('admin.grade-scale.')->group(function () {
+        Route::get('/', [GradeScaleController::class, 'edit'])->name('edit');
+        Route::put('/', [GradeScaleController::class, 'update'])->name('update');
     });
 
     Route::middleware('can:manage announcements')->prefix('admin/pengumuman')->name('admin.announcements.')->group(function () {

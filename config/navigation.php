@@ -100,6 +100,12 @@ return [
                     'permissions' => ['manage study programs'],
                 ],
                 [
+                    'icon' => 'tables',
+                    'name' => 'Skala Nilai',
+                    'path' => '/admin/skala-nilai',
+                    'permissions' => ['manage study programs'],
+                ],
+                [
                     'icon' => 'pages',
                     'name' => 'Akademik',
                     'permissions' => ['manage academic data'],
