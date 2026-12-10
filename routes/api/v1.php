@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AssessmentItemController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
 use App\Http\Controllers\Api\V1\CourseSectionController;
+use App\Http\Controllers\Api\V1\GradeScaleController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LearningMaterialController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -26,6 +28,9 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
     Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::get('me', MeController::class)->name('me');
     Route::put('me/password', ChangePasswordController::class)->name('me.password');
+
+    Route::get('grade-scale', [GradeScaleController::class, 'index'])->name('grade-scale.index');
+    Route::put('grade-scale', [GradeScaleController::class, 'update'])->name('grade-scale.update');
 
     Route::middleware('role:dosen|mahasiswa')->prefix('my-classes')->name('my-classes.')->group(function () {
         Route::get('/', [MyClassController::class, 'index'])->name('index');
@@ -52,6 +57,12 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
 
         Route::get('quizzes', [QuizController::class, 'index'])->name('quizzes.index');
         Route::post('quizzes', [QuizController::class, 'store'])->middleware('throttle:uploads')->name('quizzes.store');
+
+        Route::get('assessment-items', [AssessmentItemController::class, 'index'])->name('assessment-items.index');
+        Route::get('assessment-items/sources', [AssessmentItemController::class, 'sources'])->name('assessment-items.sources');
+        Route::post('assessment-items', [AssessmentItemController::class, 'store'])->name('assessment-items.store');
+        Route::put('assessment-items/{assessment_item}', [AssessmentItemController::class, 'update'])->scopeBindings()->name('assessment-items.update');
+        Route::delete('assessment-items/{assessment_item}', [AssessmentItemController::class, 'destroy'])->scopeBindings()->name('assessment-items.destroy');
     });
 
     Route::get('quizzes/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');

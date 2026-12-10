@@ -214,6 +214,12 @@ class QuizService
                 return $quiz;
             }
 
+            if (DB::table('assessment_items')->where('quiz_id', $quiz->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'quiz' => 'Kuis ini menjadi sumber komponen penilaian. Hapus komponennya terlebih dahulu.',
+                ]);
+            }
+
             $removedMedia = $quiz->questions()->with('mediaFile')->get()->pluck('mediaFile')->filter();
             $quiz->questions()->delete();
             $quiz->delete();
