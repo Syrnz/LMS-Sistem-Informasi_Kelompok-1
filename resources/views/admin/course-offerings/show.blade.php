@@ -18,6 +18,7 @@
                 <div class="flex flex-wrap gap-3">
                     <a href="{{ route('admin.course-offerings.assignment-report.show', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Rekap tugas</a>
                     <a href="{{ route('my-classes.assessment-items.index', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Komponen nilai</a>
+                    <a href="{{ route('my-classes.gradebook.show', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Buku nilai</a>
                     @if ($canManageSessions)
                         <a href="{{ route('admin.course-offerings.attendance-report.show', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Rekap presensi</a>
                     @endif

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Learning\AssignmentService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -281,14 +282,23 @@ it('memeriksa total bobot saat mengubah komponen', function () {
         ->assertJsonValidationErrors('weight');
 });
 
-it('mengizinkan assistant melihat tetapi tidak mengelola', function () {
+it('mengizinkan assistant melihat komponen', function () {
     $offering = gradingOffering();
-    $coordinator = gradingLecturer($offering);
+    gradingLecturer($offering);
     $assistant = gradingLecturer($offering, 'assistant');
-    asAcademic($coordinator)->postJson(gradingItemUrl($offering), gradingManualPayload())->assertCreated();
+    AssessmentItem::create(['course_offering_id' => $offering->id, 'name' => 'UTS', 'category' => 'midterm', 'weight' => 30, 'max_score' => 100]);
 
     asAcademic($assistant)->getJson(gradingItemUrl($offering))->assertOk()->assertJsonCount(1, 'data');
-    asAcademic($assistant)->postJson(gradingItemUrl($offering), gradingManualPayload(['name' => 'Lain']))->assertForbidden();
+});
+
+it('menolak assistant mengelola komponen', function () {
+    $offering = gradingOffering();
+    gradingLecturer($offering);
+    $assistant = gradingLecturer($offering, 'assistant');
+
+    asAcademic($assistant)->postJson(gradingItemUrl($offering), gradingManualPayload())->assertForbidden();
+
+    expect(AssessmentItem::count())->toBe(0);
 });
 
 it('menolak dosen yang tidak mengampu, mahasiswa, dan admin prodi lain', function () {
@@ -299,6 +309,7 @@ it('menolak dosen yang tidak mengampu, mahasiswa, dan admin prodi lain', functio
     $otherAdmin = makeAdminProdi(otherProgram(), 'admin.lain@trunojoyo.ac.id');
 
     foreach ([$stranger, $student, $otherAdmin] as $user) {
+        Auth::forgetGuards();
         asAcademic($user)->getJson(gradingItemUrl($offering))->assertForbidden();
         asAcademic($user)->postJson(gradingItemUrl($offering), gradingManualPayload())->assertForbidden();
     }
@@ -308,6 +319,7 @@ it('mengizinkan Admin Prodi sendiri dan Super Admin mengelola komponen', functio
     $offering = gradingOffering();
 
     asAcademic(makeAdminProdi(studyProgram()))->postJson(gradingItemUrl($offering), gradingManualPayload())->assertCreated();
+    Auth::forgetGuards();
     asAcademic(makeSuperAdmin())->postJson(gradingItemUrl($offering), gradingManualPayload(['name' => 'UAS', 'category' => 'final', 'weight' => 20]))
         ->assertCreated();
 });
@@ -385,6 +397,7 @@ it('mengembalikan 404 bila komponen bukan milik kelas pada URL', function () {
     $lecturer = gradingLecturer($offering);
     $otherLecturer = gradingLecturer($other);
     $id = asAcademic($otherLecturer)->postJson(gradingItemUrl($other), gradingManualPayload())->json('data.id');
+    Auth::forgetGuards();
 
     asAcademic($lecturer)->putJson(gradingItemUrl($offering, AssessmentItem::findOrFail($id)), ['weight' => 10])->assertNotFound();
 });
@@ -469,3 +482,4 @@ it('tidak memiliki nama route ganda untuk fitur nilai', function () {
     expect($names->count())->toBeGreaterThan(0)
         ->and($names->duplicates()->all())->toBe([]);
 });
+

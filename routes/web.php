@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\Admin\GradeScaleController;
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
 use App\Http\Controllers\Web\AssessmentItemController;
+use App\Http\Controllers\Web\AssessmentScoreController;
 use App\Http\Controllers\Web\AssignmentController;
 use App\Http\Controllers\Web\AssignmentReportController;
 use App\Http\Controllers\Web\AssignmentSubmissionController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Web\Auth\PasswordResetController;
 use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\GradebookController;
 use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
@@ -163,11 +165,15 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/rekap-tugas.csv', [AssignmentReportController::class, 'download'])->name('my-classes.assignment-report.download');
         Route::get('/rekap-kuis', [QuizGradingController::class, 'offeringReport'])->name('my-classes.quizzes-report.show');
         Route::get('/rekap-kuis.csv', [QuizGradingController::class, 'offeringDownloadCsv'])->name('my-classes.quizzes-report.download');
+        Route::get('/buku-nilai', [GradebookController::class, 'show'])->name('my-classes.gradebook.show');
+        Route::get('/buku-nilai.csv', [GradebookController::class, 'download'])->name('my-classes.gradebook.download');
         Route::prefix('komponen-nilai')->name('my-classes.assessment-items.')->group(function () {
             Route::get('/', [AssessmentItemController::class, 'index'])->name('index');
             Route::post('/', [AssessmentItemController::class, 'store'])->name('store');
             Route::put('/{assessment_item}', [AssessmentItemController::class, 'update'])->name('update');
             Route::delete('/{assessment_item}', [AssessmentItemController::class, 'destroy'])->name('destroy');
+            Route::get('/{assessment_item}/nilai', [AssessmentScoreController::class, 'edit'])->name('scores.edit');
+            Route::put('/{assessment_item}/nilai', [AssessmentScoreController::class, 'update'])->name('scores.update');
         });
         Route::prefix('tugas/{assignment}/penilaian')->name('my-classes.submissions.')->group(function () {
             Route::get('/', [SubmissionGradingController::class, 'index'])->name('index');

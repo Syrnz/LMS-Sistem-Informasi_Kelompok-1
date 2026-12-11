@@ -45,6 +45,7 @@
                     @if ($canViewAssignmentReport)
                         <a href="{{ route('my-classes.assignment-report.show', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Rekap tugas</a>
                         <a href="{{ route('my-classes.assessment-items.index', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Komponen nilai</a>
+                        <a href="{{ route('my-classes.gradebook.show', $item) }}" class="ml-2 inline-flex rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Buku nilai</a>
                     @endif
                 </div>
             @endif
