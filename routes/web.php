@@ -14,7 +14,6 @@ use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
-use App\Http\Controllers\Web\Auth\PasswordResetController;
 use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\DashboardController;
@@ -39,13 +38,6 @@ Route::get('/', [LandingController::class, 'index'])->name('landing');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
-
-    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
-    Route::post('/forgot-password', [PasswordResetController::class, 'store'])
-        ->middleware('throttle:password-reset')->name('password.email');
-    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'update'])
-        ->middleware('throttle:password-reset')->name('password.update');
 });
 
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
@@ -206,7 +198,8 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::put('/{user}', [AdminUserController::class, 'update'])->name('update');
         Route::delete('/{user}', [AdminUserController::class, 'destroy'])->name('destroy');
         Route::post('/{user}/pulihkan', [AdminUserController::class, 'restore'])->withTrashed()->name('restore');
-        Route::post('/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('reset-password');
+        Route::post('/{user}/reset-password', [AdminUserController::class, 'resetPassword'])
+            ->middleware('throttle:password-reset-admin')->name('reset-password');
     });
 
     // Daftar terfilter dengan path sendiri (agar menu sidebar bisa menandai item aktif lewat path).
@@ -244,10 +237,11 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
 require __DIR__.'/admin-academic.php';
 
 // Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
-Route::fallback(function (Request $request) {
+// Memakai semua metode agar path tanpa route (mis. sisa alur email lama) selalu 404.
+Route::any('/{fallbackPlaceholder}', function (Request $request) {
     if ($request->is('api/*')) {
         throw new NotFoundHttpException;
     }
 
     return response()->view('errors.404-page', [], 404);
-});
+})->where('fallbackPlaceholder', '.*')->fallback();
