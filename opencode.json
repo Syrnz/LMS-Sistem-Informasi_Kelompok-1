@@ -1,17 +1,18 @@
 {
     "$schema": "https://opencode.ai/config.json",
-    "model": "custom-provider/nama-model-anda",
     "provider": {
-        "tokenportal": {
+        "aicheap-go": {
             "npm": "@ai-sdk/openai-compatible",
-            "name": "TokenPortal",
-            "options": { "baseURL": "https://tokenportal.id/v1" },
-            "models": { "glm-53-flash": { "name": "glm-53-flash" } }
-        },
-        "models": {
-            "nama-model-anda": {
-                "name": "Nama Tampilan Model"
+            "name": "AiCheap Plan",
+            "options": {
+                "baseURL": "https://api.aicheap.ai/v1"
+            },
+            "models": {
+                "deepseek-v4.1-flash": {
+                    "name": "Model coding AiCheap"
+                }
             }
         }
-    }
+    },
+    "model": "aicheap-go/deepseek-v4.1-flash"
 }

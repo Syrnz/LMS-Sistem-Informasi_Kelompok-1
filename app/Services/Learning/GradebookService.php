@@ -241,7 +241,7 @@ class GradebookService
      *     summary: array<string, mixed>
      * }
      */
-    private function compute(CourseOffering $offering): array
+    public function compute(CourseOffering $offering): array
     {
         $items = AssessmentItem::query()
             ->where('course_offering_id', $offering->id)

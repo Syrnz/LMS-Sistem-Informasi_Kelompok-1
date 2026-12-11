@@ -18,6 +18,7 @@ use App\Http\Controllers\Web\Auth\PasswordResetController;
 use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\FinalGradeController;
 use App\Http\Controllers\Web\GradebookController;
 use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\LearningMaterialController;
@@ -87,6 +88,7 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware('role:mahasiswa')->get('/nilai', [FinalGradeController::class, 'index'])->name('final-grades.index');
     Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::get('/kegiatan', [EventController::class, 'index'])->name('events.index');
 
@@ -167,6 +169,9 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/rekap-kuis.csv', [QuizGradingController::class, 'offeringDownloadCsv'])->name('my-classes.quizzes-report.download');
         Route::get('/buku-nilai', [GradebookController::class, 'show'])->name('my-classes.gradebook.show');
         Route::get('/buku-nilai.csv', [GradebookController::class, 'download'])->name('my-classes.gradebook.download');
+        Route::post('/nilai-akhir/terbitkan', [FinalGradeController::class, 'publish'])->name('my-classes.final-grades.publish');
+        Route::post('/nilai-akhir/cabut', [FinalGradeController::class, 'unpublish'])->name('my-classes.final-grades.unpublish');
+        Route::get('/nilai-akhir.csv', [FinalGradeController::class, 'download'])->name('my-classes.final-grades.download');
         Route::prefix('komponen-nilai')->name('my-classes.assessment-items.')->group(function () {
             Route::get('/', [AssessmentItemController::class, 'index'])->name('index');
             Route::post('/', [AssessmentItemController::class, 'store'])->name('store');

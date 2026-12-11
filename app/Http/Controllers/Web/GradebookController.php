@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\CourseOffering;
+use App\Services\Learning\FinalGradeService;
 use App\Services\Learning\GradebookService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -12,7 +13,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GradebookController extends Controller
 {
-    public function __construct(private readonly GradebookService $gradebook) {}
+    public function __construct(
+        private readonly GradebookService $gradebook,
+        private readonly FinalGradeService $finalGrades,
+    ) {}
 
     public function show(Request $request, CourseOffering $course_offering): View
     {
@@ -26,6 +30,8 @@ class GradebookController extends Controller
             'rows' => $book['rows'],
             'summary' => $book['summary'],
             'canManage' => Gate::forUser($request->user())->allows('manageGrading', $course_offering),
+            'finalGrades' => $this->finalGrades->overview($course_offering, $request->user()),
+            'canPublish' => Gate::forUser($request->user())->allows('publishGrades', $course_offering),
         ]);
     }
 

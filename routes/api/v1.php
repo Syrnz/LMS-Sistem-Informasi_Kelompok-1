@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AssessmentItemController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
 use App\Http\Controllers\Api\V1\CourseSectionController;
+use App\Http\Controllers\Api\V1\FinalGradeController;
 use App\Http\Controllers\Api\V1\GradebookController;
 use App\Http\Controllers\Api\V1\GradeScaleController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -66,6 +67,10 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::delete('assessment-items/{assessment_item}', [AssessmentItemController::class, 'destroy'])->name('assessment-items.destroy');
         Route::put('assessment-items/{assessment_item}/scores', [GradebookController::class, 'updateScores'])->name('assessment-items.scores.update');
         Route::get('gradebook', [GradebookController::class, 'index'])->name('gradebook.index');
+
+        Route::get('final-grades', [FinalGradeController::class, 'overview'])->name('final-grades.index');
+        Route::post('final-grades/publish', [FinalGradeController::class, 'publish'])->name('final-grades.publish');
+        Route::post('final-grades/unpublish', [FinalGradeController::class, 'unpublish'])->name('final-grades.unpublish');
     });
 
     Route::get('quizzes/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');
@@ -111,6 +116,10 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
             ->name('quiz-attempts.answers.update');
         Route::post('quiz-attempts/{quiz_attempt}/submit', [QuizAttemptController::class, 'submit'])
             ->name('quiz-attempts.submit');
+
+        Route::get('me/final-grades', [FinalGradeController::class, 'mine'])->name('me.final-grades.index');
+        Route::get('me/course-offerings/{course_offering}/final-grade', [FinalGradeController::class, 'showMine'])
+            ->name('me.course-offerings.final-grade.show');
     });
 
     // Manajemen pengguna (permission "manage users"; cakupan prodi diatur UserPolicy)
