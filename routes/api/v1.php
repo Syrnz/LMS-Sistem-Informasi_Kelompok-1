@@ -129,7 +129,8 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::post('users/import', UserImportController::class.'@store')->middleware('throttle:uploads')->name('users.import');
         Route::apiResource('users', UserController::class)->names('users');
         Route::post('users/{user}/restore', [UserController::class, 'restore'])->withTrashed()->name('users.restore');
-        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])
+            ->middleware('throttle:password-reset-admin')->name('users.reset-password');
     });
 });
 

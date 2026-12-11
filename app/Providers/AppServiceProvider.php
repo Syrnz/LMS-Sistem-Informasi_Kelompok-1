@@ -38,9 +38,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)
             ->by(mb_strtolower((string) $request->input('login', $request->input('email'))).'|'.$request->ip()));
 
-        // Lupa/atur ulang kata sandi
-        RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(5)
-            ->by(mb_strtolower((string) $request->input('email')).'|'.$request->ip()));
+        // Reset kata sandi oleh Admin Prodi/Super Admin: per admin (atau IP)
+        RateLimiter::for('password-reset-admin', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?: $request->ip())));
 
         // Upload file: lebih ketat
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)

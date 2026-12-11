@@ -1,12 +1,13 @@
 <?php
 
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->withoutVite();
+});
 
 it('mengalihkan akun must_change_password ke halaman ganti sandi', function () {
     $user = makeStudentUser('210411100020', ['must_change_password' => true]);
@@ -60,50 +61,14 @@ it('API mengganti kata sandi', function () {
     expect(Hash::check('BaruLagi456', $user->fresh()->password))->toBeTrue();
 });
 
-it('lupa sandi: respons sama untuk email terdaftar maupun tidak', function () {
-    Notification::fake();
-    $user = makeStudentUser('210411100025');
-
-    $this->post('/forgot-password', ['email' => $user->email])
-        ->assertSessionHas('status');
-    $this->post('/forgot-password', ['email' => 'tidakada@kampus.test'])
-        ->assertSessionHas('status');
-
-    Notification::assertSentTo($user, ResetPassword::class);
+it('tidak lagi menyediakan alur lupa kata sandi berbasis email', function () {
+    $this->get('/forgot-password')->assertNotFound();
+    $this->post('/forgot-password', ['email' => 'siapa@kampus.test'])->assertNotFound();
 });
 
-it('lupa sandi: akun nonaktif tidak menerima tautan', function () {
-    Notification::fake();
-    $user = makeStudentUser('210411100026', ['is_active' => false]);
-
-    $this->post('/forgot-password', ['email' => $user->email]);
-
-    Notification::assertNothingSent();
-});
-
-it('mengatur ulang kata sandi dengan token yang valid', function () {
-    $user = makeStudentUser('210411100027', ['must_change_password' => true]);
-    $token = Password::createToken($user);
-
-    $this->post('/reset-password', [
-        'token' => $token,
-        'email' => $user->email,
-        'password' => 'BaruLagi456',
-        'password_confirmation' => 'BaruLagi456',
-    ])->assertRedirect('/login');
-
-    $user->refresh();
-    expect(Hash::check('BaruLagi456', $user->password))->toBeTrue()
-        ->and($user->must_change_password)->toBeFalse();
-});
-
-it('menolak token reset yang salah', function () {
-    $user = makeStudentUser('210411100028');
-
-    $this->from('/login')->post('/reset-password', [
-        'token' => 'salah',
-        'email' => $user->email,
-        'password' => 'BaruLagi456',
-        'password_confirmation' => 'BaruLagi456',
-    ])->assertSessionHasErrors('email');
+it('menampilkan petunjuk reset lewat Admin Prodi di halaman login', function () {
+    $this->get('/login')
+        ->assertOk()
+        ->assertSee('Datang ke ruang Admin Prodi', false)
+        ->assertSee('KTM/KTP', false);
 });

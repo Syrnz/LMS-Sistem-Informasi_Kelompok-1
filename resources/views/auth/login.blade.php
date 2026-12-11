@@ -88,9 +88,9 @@
                                                 Ingat saya
                                             </label>
                                         </div>
-                                        <text class="text-brand-500 hover:text-brand-600 dark:text-brand-400 text-sm">
-                                            Lupa kata sandi? Hubungi Admin Prodi !
-                                    </text>
+                                        <p class="max-w-[16rem] text-right text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                                            Lupa kata sandi? Datang ke ruang Admin Prodi dengan membawa identitas (KTM/KTP) untuk reset kata sandi.
+                                        </p>
                                     </div>
 
                                     @if (config('services.recaptcha.enabled'))
