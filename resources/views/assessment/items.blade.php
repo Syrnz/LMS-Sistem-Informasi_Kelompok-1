@@ -20,7 +20,10 @@
                     <h1 class="mt-1 text-xl font-semibold text-gray-800 dark:text-white/90">Komponen penilaian — {{ $item->course->name }}</h1>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $item->semester->name }} {{ $item->semester->academicYear?->name }}</p>
                 </div>
-                <a href="{{ route('my-classes.show', $item) }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Kembali ke kelas</a>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('my-classes.gradebook.show', $item) }}" class="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600">Buku nilai</a>
+                    <a href="{{ route('my-classes.show', $item) }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300">Kembali ke kelas</a>
+                </div>
             </div>
 
             <div class="mt-5">
@@ -69,6 +72,9 @@
                         </div>
                         <span class="rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-gray-800 dark:bg-white/10 dark:text-white/90">{{ $fmt($component->weight) }}%</span>
                     </div>
+                    @unless ($linked)
+                        <a href="{{ route('my-classes.assessment-items.scores.edit', [$item, $component]) }}" class="mt-3 inline-flex text-sm font-medium text-brand-500 hover:text-brand-600">Isi nilai mahasiswa</a>
+                    @endunless
 
                     @if ($editable)
                         <details class="mt-3">

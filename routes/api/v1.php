@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AssessmentItemController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
 use App\Http\Controllers\Api\V1\CourseSectionController;
+use App\Http\Controllers\Api\V1\GradebookController;
 use App\Http\Controllers\Api\V1\GradeScaleController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LearningMaterialController;
@@ -61,8 +62,10 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::get('assessment-items', [AssessmentItemController::class, 'index'])->name('assessment-items.index');
         Route::get('assessment-items/sources', [AssessmentItemController::class, 'sources'])->name('assessment-items.sources');
         Route::post('assessment-items', [AssessmentItemController::class, 'store'])->name('assessment-items.store');
-        Route::put('assessment-items/{assessment_item}', [AssessmentItemController::class, 'update'])->scopeBindings()->name('assessment-items.update');
-        Route::delete('assessment-items/{assessment_item}', [AssessmentItemController::class, 'destroy'])->scopeBindings()->name('assessment-items.destroy');
+        Route::put('assessment-items/{assessment_item}', [AssessmentItemController::class, 'update'])->name('assessment-items.update');
+        Route::delete('assessment-items/{assessment_item}', [AssessmentItemController::class, 'destroy'])->name('assessment-items.destroy');
+        Route::put('assessment-items/{assessment_item}/scores', [GradebookController::class, 'updateScores'])->name('assessment-items.scores.update');
+        Route::get('gradebook', [GradebookController::class, 'index'])->name('gradebook.index');
     });
 
     Route::get('quizzes/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');
