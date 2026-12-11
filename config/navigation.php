@@ -55,7 +55,7 @@ return [
                     'icon' => 'tables',
                     'name' => 'Nilai',
                     'path' => '/nilai',
-                    'roles' => ['dosen', 'mahasiswa'],
+                    'roles' => ['mahasiswa'],
                 ],
                 [
                     'icon' => 'chat',

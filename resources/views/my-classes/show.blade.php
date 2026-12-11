@@ -56,6 +56,74 @@
             @endif
         </section>
 
+        @if ($studentFinalGrade !== null)
+            <section class="{{ $card }}">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Nilai akhir</h2>
+                    @if ($studentFinalGrade['published'])
+                        <span class="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700 dark:bg-green-500/10 dark:text-green-300">Terbit</span>
+                    @endif
+                </div>
+
+                @if ($studentFinalGrade['published'])
+                    <dl class="mt-4 grid gap-4 sm:grid-cols-3">
+                        <div class="rounded-xl bg-gray-50 p-4 dark:bg-white/5">
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Nilai akhir</dt>
+                            <dd class="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">{{ number_format((float) $studentFinalGrade['final']['final_score'], 2, ',', '.') }}</dd>
+                        </div>
+                        <div class="rounded-xl bg-gray-50 p-4 dark:bg-white/5">
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Huruf</dt>
+                            <dd class="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">{{ $studentFinalGrade['final']['letter'] ?? '-' }}</dd>
+                        </div>
+                        <div class="rounded-xl bg-gray-50 p-4 dark:bg-white/5">
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Bobot angka</dt>
+                            <dd class="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">{{ $studentFinalGrade['final']['grade_point'] === null ? '-' : number_format((float) $studentFinalGrade['final']['grade_point'], 2, ',', '.') }}</dd>
+                        </div>
+                    </dl>
+                    @if ($studentFinalGrade['final']['published_at'])
+                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Dipublikasikan {{ \Illuminate\Support\Carbon::parse($studentFinalGrade['final']['published_at'])->timezone('Asia/Jakarta')->format('d M Y H:i') }}.</p>
+                    @endif
+
+                    <div class="mt-5 overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="border-b border-gray-200 text-xs text-gray-500 uppercase dark:border-gray-800 dark:text-gray-400">
+                                <tr>
+                                    <th class="px-3 py-3 font-medium">Komponen</th>
+                                    <th class="px-3 py-3 font-medium">Bobot</th>
+                                    <th class="px-3 py-3 font-medium">Nilai</th>
+                                    <th class="px-3 py-3 font-medium">Maksimum</th>
+                                    <th class="px-3 py-3 font-medium">Persen</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                                @forelse ($studentFinalGrade['components'] as $component)
+                                    <tr>
+                                        <td class="px-3 py-3 font-medium text-gray-800 dark:text-white/90">{{ $component['name'] }}</td>
+                                        <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ number_format((float) $component['weight'], 2, ',', '.') }}%</td>
+                                        <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
+                                            @if ($component['state'] === 'graded')
+                                                {{ number_format((float) $component['score'], 2, ',', '.') }}
+                                            @elseif ($component['state'] === 'pending')
+                                                <span class="rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Belum dinilai</span>
+                                            @else
+                                                <span class="text-gray-400">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ number_format((float) $component['max_score'], 2, ',', '.') }}</td>
+                                        <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ number_format((float) $component['percent'], 2, ',', '.') }}%</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="5" class="px-3 py-6 text-center text-gray-500 dark:text-gray-400">Belum ada komponen nilai.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Belum dipublikasikan oleh dosen.</p>
+                @endif
+            </section>
+        @endif
+
         <section class="{{ $card }}">
             <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Jadwal Mingguan</h2>
             <div class="mt-4 overflow-x-auto">

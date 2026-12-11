@@ -217,6 +217,33 @@ class CourseOfferingPolicy
         return $this->isAssignedLecturer($user, $offering, ['coordinator', 'lecturer']);
     }
 
+    /**
+     * Publikasi/cabut publikasi nilai akhir: kelas bukan draf dan hanya koordinator,
+     * Super Admin, atau Admin Prodi dalam cakupannya.
+     */
+    public function publishGrades(User $user, CourseOffering $offering): bool
+    {
+        if ($offering->status === 'draft') {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        return $this->isAssignedLecturer($user, $offering, ['coordinator']);
+    }
+
     public function viewAssignmentReport(User $user, CourseOffering $offering): bool
     {
         return $this->viewSubmissions($user, $offering);
