@@ -2,12 +2,12 @@
     $authUser = auth()->user();
     $notifications = collect();
     $unreadCount = 0;
-    
+
     // Memakai tabel `notifications` bawaan Laravel (model User harus memakai trait Notifiable).
-    // Konvensi isi kolom data (JSON): ['title' => '...', 'message' => '...', 'url' => '/...']
+    // Konvensi isi kolom data (JSON): ['title' => '...', 'message' => '...', 'url' => '/...'].
     try {
         if ($authUser) {
-            $notifications = $authUser->notifications()->latest()->limit(10)->get();
+            $notifications = $authUser->notifications()->latest('created_at')->limit(10)->get();
             $unreadCount = $authUser->unreadNotifications()->count();
         }
     } catch (\Throwable $e) {
@@ -15,13 +15,15 @@
     }
 @endphp
 
-<div class="contents" x-data="{ notifying: {{ $unreadCount > 0 ? 'true' : 'false' }} }">
+<div class="contents">
     <x-ui.dropdown-menu>
         <x-ui.dropdown-menu.trigger as-child>
-            <x-ui.button variant="outline" size="icon-lg" class="relative" aria-label="Notifikasi" x-on:click.capture="notifying = false">
-                <span x-bind:class="notifying ? 'flex' : 'hidden'" class="absolute end-0 -top-0.5 z-10 h-2 w-2 translate-x-1/2 rounded-full bg-orange-400 rtl:-translate-x-1/2">
-                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75"></span>
-                </span>
+            <x-ui.button variant="outline" size="icon-lg" class="relative" aria-label="Notifikasi">
+                @if ($unreadCount > 0)
+                    <span class="absolute end-0 -top-1 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-400 px-1 text-[10px] font-semibold leading-none text-white">
+                        {{ $unreadCount > 99 ? '99+' : $unreadCount }}
+                    </span>
+                @endif
                 <x-svg.bell class="size-auto!" />
             </x-ui.button>
         </x-ui.dropdown-menu.trigger>
@@ -40,28 +42,37 @@
                 <div class="flex flex-col pe-2">
                     @forelse ($notifications as $item)
                         @php $data = $item->data; @endphp
-                        <x-ui.dropdown-menu.item :to="$data['url'] ?? null" class="flex items-start gap-3 rounded-lg p-3 hover:bg-gray-100 dark:hover:bg-white/5">
-                            <span class="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
-                                <x-svg.bell class="size-5" />
-                            </span>
-                            <span class="block flex-1 text-start">
-                                <span class="mb-1 block text-sm font-medium text-gray-800 dark:text-white/90">
-                                    {{ $data['title'] ?? 'Notifikasi' }}
-                                    @if (is_null($item->read_at))
-                                        <span class="ms-1 inline-block size-2 rounded-full bg-orange-400 align-middle"></span>
-                                    @endif
+                        <form method="POST" action="{{ route('notifications.open', $item->id) }}">
+                            @csrf
+                            <button type="submit" class="flex w-full items-start gap-3 rounded-lg p-3 text-start hover:bg-gray-100 dark:hover:bg-white/5">
+                                <span class="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+                                    <x-svg.bell class="size-5" />
                                 </span>
-                                @if (!empty($data['message']))
-                                    <span class="block text-sm text-gray-500 dark:text-gray-400">{{ $data['message'] }}</span>
-                                @endif
-                                <span class="mt-1.5 block text-xs text-gray-500 dark:text-gray-400">{{ $item->created_at?->diffForHumans() }}</span>
-                            </span>
-                        </x-ui.dropdown-menu.item>
+                                <span class="block flex-1 text-start">
+                                    <span class="mb-1 block text-sm font-medium text-gray-800 dark:text-white/90">
+                                        {{ $data['title'] ?? 'Notifikasi' }}
+                                        @if (is_null($item->read_at))
+                                            <span class="ms-1 inline-block size-2 rounded-full bg-orange-400 align-middle"></span>
+                                        @endif
+                                    </span>
+                                    @if (!empty($data['message']))
+                                        <span class="block text-sm text-gray-500 dark:text-gray-400">{{ $data['message'] }}</span>
+                                    @endif
+                                    <span class="mt-1.5 block text-xs text-gray-500 dark:text-gray-400">{{ $item->created_at?->diffForHumans() }}</span>
+                                </span>
+                            </button>
+                        </form>
                         <x-ui.dropdown-menu.separator class="my-0.5 bg-gray-100 last-of-type:hidden dark:bg-gray-700" />
                     @empty
                         <p class="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">Belum ada notifikasi.</p>
                     @endforelse
                 </div>
+            </div>
+
+            <div class="mt-2 border-t border-gray-100 pt-2 dark:border-gray-700">
+                <a href="{{ route('notifications.index') }}" class="block rounded-lg px-3 py-2 text-center text-sm font-medium text-brand-600 hover:bg-gray-100 dark:text-brand-400 dark:hover:bg-white/5">
+                    Lihat semua notifikasi
+                </a>
             </div>
         </x-ui.dropdown-menu.content>
     </x-ui.dropdown-menu>

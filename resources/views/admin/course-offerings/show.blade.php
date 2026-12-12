@@ -22,6 +22,9 @@
                     @if ($canManageSessions)
                         <a href="{{ route('admin.course-offerings.attendance-report.show', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Rekap presensi</a>
                     @endif
+                    @can('viewDiscussions', $item)
+                        <a href="{{ route('my-classes.discussions.index', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Diskusi</a>
+                    @endcan
                     <a href="{{ route('admin.course-offerings.edit', $item) }}" class="text-sm font-medium text-brand-500 hover:text-brand-600">Ubah kelas</a>
                 </div>
             </div>

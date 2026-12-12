@@ -46,6 +46,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)
             ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
 
+        // Pembuatan topik/balasan diskusi: 10 per menit per pengguna.
+        RateLimiter::for('discussions', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?: $request->ip())));
+
         RateLimiter::for('attendance-checkin', function (Request $request) use ($audit) {
             $routeSession = $request->route('class_session');
             $sessionId = $routeSession instanceof ClassSession ? $routeSession->id : (string) $routeSession;

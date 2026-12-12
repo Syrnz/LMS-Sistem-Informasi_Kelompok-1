@@ -6,6 +6,7 @@ use App\Models\CourseOffering;
 use App\Models\FinalGrade;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Notifications\NotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class FinalGradeService
     public function __construct(
         private readonly GradebookService $gradebook,
         private readonly AuditLogger $audit,
+        private readonly NotificationService $notifications,
     ) {}
 
     /**
@@ -131,7 +133,7 @@ class FinalGradeService
     {
         Gate::forUser($actor)->authorize('publishGrades', $offering);
 
-        return DB::transaction(function () use ($offering, $confirmIncomplete, $actor) {
+        $result = DB::transaction(function () use ($offering, $confirmIncomplete, $actor) {
             $locked = CourseOffering::query()->lockForUpdate()->findOrFail($offering->id);
             Gate::forUser($actor)->authorize('publishGrades', $locked);
 
@@ -219,6 +221,10 @@ class FinalGradeService
                 'confirm_incomplete' => $confirmIncomplete,
             ];
         });
+
+        $this->notifications->finalGradesPublished($offering);
+
+        return $result;
     }
 
     /**

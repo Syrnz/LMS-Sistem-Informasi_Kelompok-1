@@ -32,6 +32,9 @@
                         <a href="#class-sessions" class="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">Presensi</a>
                         <a href="#class-assignments" class="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">Tugas</a>
                         <a href="{{ route('my-classes.quizzes.index', $item) }}" class="inline-flex rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white">Kuis</a>
+                        @can('viewDiscussions', $item)
+                            <a href="{{ route('my-classes.discussions.index', $item) }}" class="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10">Diskusi</a>
+                        @endcan
                     </nav>
                 @endif
                 <span class="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 dark:bg-white/10 dark:text-gray-300">{{ ucfirst($item->status) }}</span>

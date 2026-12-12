@@ -17,6 +17,7 @@ use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\DiscussionController;
 use App\Http\Controllers\Web\FinalGradeController;
 use App\Http\Controllers\Web\GradebookController;
 use App\Http\Controllers\Web\LandingController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
 use App\Http\Controllers\Web\SubmissionGradingController;
@@ -80,6 +82,10 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/tandai-semua', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::post('/notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
     Route::middleware('role:mahasiswa')->get('/nilai', [FinalGradeController::class, 'index'])->name('final-grades.index');
     Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::get('/kegiatan', [EventController::class, 'index'])->name('events.index');
@@ -152,6 +158,20 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
             Route::delete('/materi/{material}/lampiran/{media_file}', [LearningMaterialController::class, 'destroyAttachment'])
                 ->name('materials.attachments.destroy');
         });
+    });
+
+    Route::prefix('kelas-saya/{course_offering}/diskusi')->name('my-classes.discussions.')->group(function () {
+        Route::get('/', [DiscussionController::class, 'index'])->name('index');
+        Route::post('/', [DiscussionController::class, 'store'])->middleware('throttle:discussions')->name('store');
+        Route::get('/{discussion}', [DiscussionController::class, 'show'])->name('show');
+        Route::put('/{discussion}', [DiscussionController::class, 'update'])->name('update');
+        Route::delete('/{discussion}', [DiscussionController::class, 'destroy'])->name('destroy');
+        Route::post('/{discussion}/tutup', [DiscussionController::class, 'close'])->name('close');
+        Route::post('/{discussion}/buka-kembali', [DiscussionController::class, 'reopen'])->name('reopen');
+        Route::post('/{discussion}/balasan', [DiscussionController::class, 'storeReply'])
+            ->middleware('throttle:discussions')->name('replies.store');
+        Route::put('/{discussion}/balasan/{reply}', [DiscussionController::class, 'updateReply'])->name('replies.update');
+        Route::delete('/{discussion}/balasan/{reply}', [DiscussionController::class, 'destroyReply'])->name('replies.destroy');
     });
 
     Route::middleware('role:dosen|admin_prodi|super_admin')->prefix('kelas-saya/{course_offering}')->group(function () {

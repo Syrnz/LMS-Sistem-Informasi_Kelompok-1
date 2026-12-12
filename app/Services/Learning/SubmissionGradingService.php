@@ -8,6 +8,7 @@ use App\Models\CourseOffering;
 use App\Models\SubmissionAttempt;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Notifications\NotificationService;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
@@ -20,7 +21,10 @@ class SubmissionGradingService
 {
     private const MAX_BATCH = 200;
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly NotificationService $notifications,
+    ) {}
 
     /**
      * @param  array{q?: string|null, status?: string|null, page?: int|string|null, per_page?: int|string|null}  $filters
@@ -181,7 +185,10 @@ class SubmissionGradingService
             return $submission->id;
         });
 
-        return $this->findForViewer(AssignmentSubmission::findOrFail($submissionId), $actor);
+        $graded = $this->findForViewer(AssignmentSubmission::findOrFail($submissionId), $actor);
+        $this->notifications->assignmentGraded($graded);
+
+        return $graded;
     }
 
     /**
@@ -279,10 +286,14 @@ class SubmissionGradingService
             ->keyBy('id');
         $offering = $assignment->section?->courseOffering ?? $this->offeringForAssignment($assignment);
 
-        return $this->withEnrollmentStatuses(
+        $result = $this->withEnrollmentStatuses(
             $gradedIds->map(fn (string $id) => $graded->get($id)),
             $offering,
         );
+
+        $result->each(fn (AssignmentSubmission $submission) => $this->notifications->assignmentGraded($submission));
+
+        return $result;
     }
 
     private function assignmentForViewer(Assignment $assignment, User $actor): Assignment
