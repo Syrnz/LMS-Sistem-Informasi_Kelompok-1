@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('lms:quiz-finalize-expired')->everyMinute()->withoutOverlapping();
+Schedule::command('lms:prune-notifications')->daily()->withoutOverlapping();

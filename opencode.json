@@ -8,11 +8,11 @@
                 "baseURL": "https://api.aicheap.ai/v1"
             },
             "models": {
-                "deepseek-v4.1-flash": {
+                "claude-sonnet-5-5": {
                     "name": "Model coding AiCheap"
                 }
             }
         }
     },
-    "model": "aicheap-go/deepseek-v4.1-flash"
+    "model": "aicheap-go/claude-sonnet-5-5"
 }

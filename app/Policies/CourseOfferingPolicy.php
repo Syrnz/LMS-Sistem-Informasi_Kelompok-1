@@ -244,6 +244,84 @@ class CourseOfferingPolicy
         return $this->isAssignedLecturer($user, $offering, ['coordinator']);
     }
 
+    public function viewDiscussions(User $user, CourseOffering $offering): bool
+    {
+        if ($offering->status === 'draft') {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        if ($this->isAssignedLecturer($user, $offering)) {
+            return true;
+        }
+
+        return $user->hasRole('mahasiswa')
+            && $user->student !== null
+            && in_array($offering->status, ['active', 'completed', 'cancelled'], true)
+            && $offering->enrollments()
+                ->where('student_id', $user->student->id)
+                ->whereIn('status', ['active', 'completed'])
+                ->exists();
+    }
+
+    public function postDiscussion(User $user, CourseOffering $offering): bool
+    {
+        if ($offering->status !== 'active') {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin') || $user->hasRole('admin_prodi')) {
+            return false;
+        }
+
+        if ($this->isAssignedLecturer($user, $offering)) {
+            return true;
+        }
+
+        return $user->hasRole('mahasiswa')
+            && $user->student !== null
+            && $offering->enrollments()
+                ->where('student_id', $user->student->id)
+                ->whereIn('status', ['active', 'completed'])
+                ->exists();
+    }
+
+    public function moderateDiscussions(User $user, CourseOffering $offering): bool
+    {
+        if ($offering->status === 'draft') {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('admin_prodi')) {
+            try {
+                $this->scope->assertOfferingAccess($user, $offering);
+
+                return true;
+            } catch (AuthorizationException) {
+                return false;
+            }
+        }
+
+        return $this->isAssignedLecturer($user, $offering, ['coordinator', 'lecturer']);
+    }
+
     public function viewAssignmentReport(User $user, CourseOffering $offering): bool
     {
         return $this->viewSubmissions($user, $offering);
