@@ -10,11 +10,49 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class MyClassService
 {
-    public function paginate(User $user, array $filters, int $perPage = 15): LengthAwarePaginator
+    /**
+     * Definisi "kelas saya": dosen = kelas yang diampu; mahasiswa = kelas aktif/selesai dengan
+     * enrollment aktif/selesai. Dipakai bersama halaman Kelas Saya, Profil, Presensi, dan Diskusi.
+     *
+     * @param  Builder<CourseOffering>  $query
+     * @return Builder<CourseOffering>
+     */
+    public function restrictToUser(Builder $query, User $user): Builder
     {
         $lecturerId = $user->hasRole('dosen') ? $user->lecturer?->id : null;
         $studentId = $user->hasRole('mahasiswa') ? $user->student?->id : null;
 
+        $query->where(function (Builder $query) use ($lecturerId, $studentId) {
+            if ($lecturerId) {
+                $query->whereHas('offeringLecturers', fn (Builder $assignments) => $assignments->where('lecturer_id', $lecturerId));
+            }
+
+            if ($studentId) {
+                $studentClasses = fn (Builder $classes) => $classes
+                    ->whereIn('status', ['active', 'completed'])
+                    ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments
+                        ->where('student_id', $studentId)
+                        ->whereIn('status', ['active', 'completed']));
+
+                $lecturerId ? $query->orWhere($studentClasses) : $query->where($studentClasses);
+            }
+        });
+
+        if (! $lecturerId && ! $studentId) {
+            $query->whereRaw('1 = 0');
+        }
+
+        return $query;
+    }
+
+    /** @return Builder<CourseOffering> Kelas berstatus aktif milik pengguna. */
+    public function activeOfferings(User $user): Builder
+    {
+        return $this->restrictToUser(CourseOffering::query()->where('status', 'active'), $user);
+    }
+
+    public function paginate(User $user, array $filters, int $perPage = 15): LengthAwarePaginator
+    {
         $query = CourseOffering::query()
             ->with(['course.studyProgram', 'semester.academicYear'])
             ->withCount('enrollments')
@@ -30,26 +68,9 @@ class MyClassService
                     ->whereNull('course_sections.deleted_at')
                     ->where('course_sections.is_published', true)
                     ->where('learning_materials.status', 'published'),
-            ])
-            ->where(function (Builder $query) use ($lecturerId, $studentId) {
-                if ($lecturerId) {
-                    $query->whereHas('offeringLecturers', fn (Builder $assignments) => $assignments->where('lecturer_id', $lecturerId));
-                }
+            ]);
 
-                if ($studentId) {
-                    $studentClasses = fn (Builder $classes) => $classes
-                        ->whereIn('status', ['active', 'completed'])
-                        ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments
-                            ->where('student_id', $studentId)
-                            ->whereIn('status', ['active', 'completed']));
-
-                    $lecturerId ? $query->orWhere($studentClasses) : $query->where($studentClasses);
-                }
-            });
-
-        if (! $lecturerId && ! $studentId) {
-            $query->whereRaw('1 = 0');
-        }
+        $this->restrictToUser($query, $user);
 
         return $query
             ->when(($filters['semester'] ?? 'active') === 'active', fn (Builder $query) => $query->whereHas(
