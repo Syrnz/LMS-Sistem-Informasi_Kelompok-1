@@ -28,7 +28,7 @@
 
         <x-ui.dropdown-menu.separator />
 
-        <x-ui.dropdown-menu.item to="/profile">
+        <x-ui.dropdown-menu.item :to="route('profile.show')">
             <x-svg.user-circle class="size-6" />
             Profil Saya
         </x-ui.dropdown-menu.item>

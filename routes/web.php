@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\AssignmentController;
 use App\Http\Controllers\Web\AssignmentReportController;
 use App\Http\Controllers\Web\AssignmentSubmissionController;
 use App\Http\Controllers\Web\AttendanceController;
+use App\Http\Controllers\Web\AttendanceHubController;
 use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DiscussionController;
+use App\Http\Controllers\Web\DiscussionHubController;
 use App\Http\Controllers\Web\FinalGradeController;
 use App\Http\Controllers\Web\GradebookController;
 use App\Http\Controllers\Web\LandingController;
@@ -26,6 +28,7 @@ use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
 use App\Http\Controllers\Web\NotificationController;
+use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
 use App\Http\Controllers\Web\ReportController;
@@ -90,6 +93,14 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     Route::middleware('role:mahasiswa')->get('/nilai', [FinalGradeController::class, 'index'])->name('final-grades.index');
     Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::get('/kegiatan', [EventController::class, 'index'])->name('events.index');
+
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile.show');
+    Route::redirect('/profile', '/profil', 301);
+
+    Route::middleware('role:dosen|mahasiswa')->group(function () {
+        Route::get('/presensi', [AttendanceHubController::class, 'index'])->name('attendance.index');
+        Route::get('/diskusi', [DiscussionHubController::class, 'index'])->name('discussions.index');
+    });
 
     Route::get('/password/change', [ChangePasswordController::class, 'edit'])->name('password.change');
     Route::put('/password/change', [ChangePasswordController::class, 'update'])->name('password.change.update');

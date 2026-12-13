@@ -4,33 +4,39 @@
 
     // Get current path
     $currentPath = request()->path();
+
+    // Semua path yang terlihat dipakai agar penyorotan jatuh ke item paling spesifik (satu item).
+    $visiblePaths = [];
+    $openSubmenus = [];
+
+    foreach ($menuGroups as $groupIndex => $menuGroup) {
+        foreach ($menuGroup['items'] as $itemIndex => $item) {
+            if (isset($item['subItems'])) {
+                foreach ($item['subItems'] as $subItem) {
+                    $visiblePaths[] = $subItem['path'];
+                }
+            } else {
+                $visiblePaths[] = $item['path'];
+            }
+        }
+    }
+
+    // Hitung ulang setelah semua path terkumpul agar item paling spesifik menang.
+    foreach ($menuGroups as $groupIndex => $menuGroup) {
+        foreach ($menuGroup['items'] as $itemIndex => $item) {
+            foreach ($item['subItems'] ?? [] as $subItem) {
+                if (MenuHelper::matchesPath($subItem['path'], $currentPath, $visiblePaths)) {
+                    $openSubmenus[$groupIndex.'-'.$itemIndex] = true;
+                }
+            }
+        }
+    }
 @endphp
 
 <aside id="sidebar"
     class="fixed flex flex-col mt-0 top-0 px-5 start-0 bg-white dark:bg-gray-900 dark:border-gray-800 text-gray-900 h-screen transition-all duration-300 ease-in-out max-xl:duration-200 max-xl:w-[290px] z-50 max-xl:z-101 ltr:border-r rtl:border-l border-gray-200 w-[90px] [.sidebar-expanded_&]:min-w-[290px]"
     x-data="{
-        openSubmenus: {},
-        init() {
-            // Auto-open Dashboard menu on page load
-            this.initializeActiveMenus();
-        },
-        initializeActiveMenus() {
-            const currentPath = '{{ $currentPath }}';
-
-            @foreach ($menuGroups as $groupIndex => $menuGroup)
-                @foreach ($menuGroup['items'] as $itemIndex => $item)
-                    @if (isset($item['subItems']))
-                        // Check if any submenu item matches current path
-                        @foreach ($item['subItems'] as $subItem)
-                            if (currentPath === '{{ ltrim($subItem['path'], '/') }}' ||
-                                window.location.pathname === '{{ $subItem['path'] }}' ||
-                                window.location.pathname.startsWith('{{ rtrim($subItem['path'], '/') }}/')) {
-                                this.openSubmenus['{{ $groupIndex }}-{{ $itemIndex }}'] = true;
-                            } @endforeach
-            @endif
-            @endforeach
-            @endforeach
-        },
+        openSubmenus: {{ Illuminate\Support\Js::from((object) $openSubmenus) }},
         toggleSubmenu(groupIndex, itemIndex) {
             const key = groupIndex + '-' + itemIndex;
             const newState = !this.openSubmenus[key];
@@ -45,9 +51,6 @@
         isSubmenuOpen(groupIndex, itemIndex) {
             const key = groupIndex + '-' + itemIndex;
             return this.openSubmenus[key] || false;
-        },
-        isActive(path) {
-            return window.location.pathname === path || window.location.pathname.startsWith(path.replace(/\/$/, '') + '/') || '{{ $currentPath }}' === path.replace(/^\//, '');
         }
     }"
     :class="{
@@ -93,19 +96,22 @@
                             @foreach ($menuGroup['items'] as $itemIndex => $item)
                                 <li>
                                     @if (isset($item['subItems']))
+                                        @php
+                                            $childActive = collect($item['subItems'])->contains(
+                                                fn ($sub) => MenuHelper::matchesPath($sub['path'], $currentPath, $visiblePaths)
+                                            );
+                                        @endphp
                                         <!-- Menu Item with Submenu -->
                                         <button @click="toggleSubmenu({{ $groupIndex }}, {{ $itemIndex }})"
-                                            class="menu-item group w-full"
+                                            data-menu-active="{{ $childActive ? 'true' : 'false' }}"
+                                            class="menu-item group w-full {{ $childActive ? 'menu-item-active' : 'menu-item-inactive' }}"
                                             :class="[
-                                                isSubmenuOpen({{ $groupIndex }}, {{ $itemIndex }}) ?
-                                                'menu-item-active' : 'menu-item-inactive',
                                                 !$store.sidebar.isExpanded && !$store.sidebar.isHovered ?
                                                 'xl:justify-center' : 'xl:justify-start'
                                             ]">
 
                                             <!-- Icon -->
-                                            <span :class="isSubmenuOpen({{ $groupIndex }}, {{ $itemIndex }}) ?
-                                                    'menu-item-icon-active' : 'menu-item-icon-inactive'">
+                                            <span class="{{ $childActive ? 'menu-item-icon-active' : 'menu-item-icon-inactive' }}">
                                                 {!! MenuHelper::getIconSvg($item['icon']) !!}
                                             </span>
 
@@ -115,10 +121,7 @@
                                                 class="menu-item-text flex items-center gap-2">
                                                 {{ __($item['name']) }}
                                                 @if (!empty($item['new']))
-                                                    <span class="absolute ltr:right-10 rtl:left-10"
-                                                        :class="isActive('{{ $item['path'] ?? '' }}') ?
-                                                            'menu-dropdown-badge menu-dropdown-badge-active' :
-                                                            'menu-dropdown-badge menu-dropdown-badge-inactive'">
+                                                    <span class="absolute ltr:right-10 rtl:left-10 menu-dropdown-badge {{ $childActive ? 'menu-dropdown-badge-active' : 'menu-dropdown-badge-inactive' }}">
                                                         baru
                                                     </span>
                                                 @endif
@@ -134,18 +137,18 @@
                                         <div x-show="isSubmenuOpen({{ $groupIndex }}, {{ $itemIndex }}) && ($store.sidebar.isExpanded || $store.sidebar.isHovered || $store.sidebar.isMobileOpen)">
                                             <ul class="mt-2 space-y-1 ltr:ml-9 rtl:mr-9">
                                                 @foreach ($item['subItems'] as $subItem)
+                                                    @php
+                                                        $subActive = MenuHelper::matchesPath($subItem['path'], $currentPath, $visiblePaths);
+                                                    @endphp
                                                     <li>
-                                                        <a href="{{ $subItem['path'] }}" @if(str_starts_with($subItem['path'], '/layout-')) target="_blank" @endif class="menu-dropdown-item"
-                                                            :class="isActive('{{ $subItem['path'] }}') ?
-                                                                'menu-dropdown-item-active' :
-                                                                'menu-dropdown-item-inactive'">
+                                                        <a href="{{ $subItem['path'] }}" @if(str_starts_with($subItem['path'], '/layout-')) target="_blank" @endif
+                                                            data-menu-active="{{ $subActive ? 'true' : 'false' }}"
+                                                            class="menu-dropdown-item {{ $subActive ? 'menu-dropdown-item-active' : 'menu-dropdown-item-inactive' }}">
                                                             {{ __($subItem['name']) }}
                                                             <span class="flex items-center gap-1 ltr:ml-auto rtl:mr-auto">
                                                                 @if (!empty($subItem['new']))
                                                                     <span
-                                                                        :class="isActive('{{ $subItem['path'] }}') ?
-                                                                            'menu-dropdown-badge menu-dropdown-badge-active' :
-                                                                            'menu-dropdown-badge menu-dropdown-badge-inactive'">
+                                                                        class="menu-dropdown-badge {{ $subActive ? 'menu-dropdown-badge-active' : 'menu-dropdown-badge-inactive' }}">
                                                                         baru
                                                                     </span>
                                                                 @endif
@@ -156,20 +159,21 @@
                                             </ul>
                                         </div>
                                     @else
+                                        @php
+                                            $itemActive = MenuHelper::matchesPath($item['path'], $currentPath, $visiblePaths);
+                                        @endphp
                                         <!-- Simple Menu Item -->
-                                        <a href="{{ $item['path'] }}" @if(str_starts_with($item['path'], '/layout-')) target="_blank" @endif class="menu-item group"
+                                        <a href="{{ $item['path'] }}" @if(str_starts_with($item['path'], '/layout-')) target="_blank" @endif
+                                            data-menu-active="{{ $itemActive ? 'true' : 'false' }}"
+                                            class="menu-item group {{ $itemActive ? 'menu-item-active' : 'menu-item-inactive' }}"
                                             :class="[
-                                                isActive('{{ $item['path'] }}') ? 'menu-item-active' :
-                                                'menu-item-inactive',
                                                 (!$store.sidebar.isExpanded && !$store.sidebar.isHovered && !$store.sidebar.isMobileOpen) ?
                                                 'xl:justify-center' :
                                                 'justify-start'
                                             ]">
 
                                             <!-- Icon -->
-                                            <span
-                                                :class="isActive('{{ $item['path'] }}') ? 'menu-item-icon-active' :
-                                                    'menu-item-icon-inactive'">
+                                            <span class="{{ $itemActive ? 'menu-item-icon-active' : 'menu-item-icon-inactive' }}">
                                                 {!! MenuHelper::getIconSvg($item['icon']) !!}
                                             </span>
 
