@@ -50,6 +50,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('public-media', fn (Request $request) => Limit::perMinute(120)
             ->by($request->ip()));
 
+        // Health check pasca-deploy.
+        RateLimiter::for('health', fn (Request $request) => Limit::perMinute(60)
+            ->by($request->ip()));
+
+        // Cron internal: ketat karena memicu pekerjaan pemeliharaan.
+        RateLimiter::for('internal-cron', fn (Request $request) => Limit::perMinute(6)
+            ->by($request->ip()));
+
         // Pembuatan topik/balasan diskusi: 10 per menit per pengguna.
         RateLimiter::for('discussions', fn (Request $request) => Limit::perMinute(10)
             ->by((string) ($request->user()?->getAuthIdentifier() ?: $request->ip())));

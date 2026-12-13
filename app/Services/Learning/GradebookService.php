@@ -29,6 +29,7 @@ class GradebookService
     public function __construct(
         private readonly GradeScaleService $scale,
         private readonly AuditLogger $audit,
+        private readonly QuizAttemptService $quizAttempts,
     ) {}
 
     /**
@@ -243,6 +244,10 @@ class GradebookService
      */
     public function compute(CourseOffering $offering): array
     {
+        // Finalisasi malas attempt kuis kedaluwarsa agar buku nilai/nilai akhir benar
+        // walau penjadwal (Vercel Cron harian) belum berjalan.
+        $this->quizAttempts->expireDueForOffering($offering);
+
         $items = AssessmentItem::query()
             ->where('course_offering_id', $offering->id)
             ->orderBy('created_at')

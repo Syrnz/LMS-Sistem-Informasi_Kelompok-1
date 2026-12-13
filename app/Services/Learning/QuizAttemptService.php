@@ -349,6 +349,60 @@ class QuizAttemptService
         return $expired;
     }
 
+    /**
+     * Finalisasi malas untuk satu kuis, dipanggil saat dosen membuka rekap/penilaian.
+     * Idempoten: attempt yang sudah final tidak disentuh.
+     */
+    public function expireDueForQuiz(Quiz $quiz): int
+    {
+        return $this->expireDueForQuizIds([$quiz->id]);
+    }
+
+    /**
+     * Finalisasi malas untuk semua kuis dalam kelas, dipanggil saat buku nilai/nilai akhir diakses
+     * agar hasil tidak bergantung pada penjadwal (Vercel Cron hanya sekali sehari).
+     */
+    public function expireDueForOffering(CourseOffering $offering): int
+    {
+        $quizIds = Quiz::query()
+            ->whereHas('section', fn ($sections) => $sections->where('course_offering_id', $offering->id))
+            ->pluck('id')
+            ->all();
+
+        return $this->expireDueForQuizIds($quizIds);
+    }
+
+    /** @param array<int, string> $quizIds */
+    private function expireDueForQuizIds(array $quizIds): int
+    {
+        if ($quizIds === []) {
+            return 0;
+        }
+
+        $expired = 0;
+
+        QuizAttempt::query()
+            ->with('quiz')
+            ->whereIn('quiz_id', $quizIds)
+            ->where('status', 'in_progress')
+            ->orderBy('id')
+            ->chunkById(100, function ($attempts) use (&$expired) {
+                $now = CarbonImmutable::now('UTC');
+
+                foreach ($attempts as $attempt) {
+                    if ($attempt->quiz === null || $now->lessThanOrEqualTo($attempt->deadline())) {
+                        continue;
+                    }
+
+                    if ($this->expireAttempt($attempt) !== null) {
+                        $expired++;
+                    }
+                }
+            });
+
+        return $expired;
+    }
+
     /** @return array{0: array<int, string>, 1: array<string, array<int, string>>} */
     private function buildOrder(Quiz $quiz): array
     {
