@@ -118,4 +118,20 @@ return [
         'report_per_page' => 20,
         'report_csv_max_rows' => 5000,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Laporan akademik lintas kelas (Kaprodi, Admin Prodi, Super Admin)
+    |--------------------------------------------------------------------------
+    | attendance_risk_threshold : persentase kehadiran di bawah angka ini ditandai berisiko.
+    | min_sessions_for_risk     : minimal pertemuan selesai agar mahasiswa dinilai (hindari awal semester).
+    | pending_threshold         : penilaian tertunda di atas angka ini menandai kelas bermasalah.
+    */
+    'reports' => [
+        'per_page' => 20,
+        'attendance_risk_threshold' => (float) env('LMS_REPORT_ATTENDANCE_RISK_THRESHOLD', 75),
+        'min_sessions_for_risk' => (int) env('LMS_REPORT_MIN_SESSIONS_FOR_RISK', 4),
+        'pending_threshold' => (int) env('LMS_REPORT_PENDING_THRESHOLD', 10),
+        'csv_max_rows' => 5000,
+    ],
 ];

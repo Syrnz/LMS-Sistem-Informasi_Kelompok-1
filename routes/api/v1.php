@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\QuizAttemptController;
 use App\Http\Controllers\Api\V1\QuizController;
 use App\Http\Controllers\Api\V1\QuizGradingController;
 use App\Http\Controllers\Api\V1\QuizQuestionController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\StudyProgramLookupController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\UserImportController;
@@ -148,6 +149,15 @@ Route::middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(funct
         Route::get('me/final-grades', [FinalGradeController::class, 'mine'])->name('me.final-grades.index');
         Route::get('me/course-offerings/{course_offering}/final-grade', [FinalGradeController::class, 'showMine'])
             ->name('me.course-offerings.final-grade.show');
+    });
+
+    // Laporan akademik lintas kelas (hanya baca). Otorisasi: ReportFilterRequest (ability viewAcademicReports).
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('summary', [ReportController::class, 'summary'])->name('summary');
+        Route::get('offerings', [ReportController::class, 'offerings'])->name('offerings');
+        Route::get('at-risk-students', [ReportController::class, 'atRiskStudents'])->name('at-risk-students');
+        Route::get('lecturer-workload', [ReportController::class, 'lecturerWorkload'])->name('lecturer-workload');
+        Route::get('{report}/export', [ReportController::class, 'export'])->name('export');
     });
 
     // Manajemen pengguna (permission "manage users"; cakupan prodi diatur UserPolicy)
