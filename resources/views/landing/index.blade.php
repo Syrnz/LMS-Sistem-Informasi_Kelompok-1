@@ -67,7 +67,13 @@
             @if ($events->isNotEmpty())
                 <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($events as $event)
+                        @php($posterUrl = $event->publicPosterUrl())
                         <article class="flex flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-2xs">
+                            @if ($posterUrl)
+                                <a href="{{ $posterUrl }}" target="_blank" rel="noopener noreferrer" class="mb-4 block overflow-hidden rounded-lg">
+                                    <img src="{{ $posterUrl }}" alt="{{ $event->title }}" loading="lazy" onerror="this.style.display='none'" class="aspect-video w-full object-cover">
+                                </a>
+                            @endif
                             <div class="flex items-center justify-between gap-2 text-xs">
                                 <span class="rounded-md bg-blue-50 px-2.5 py-1 font-medium uppercase text-blue-700">
                                     {{ $event->eventTypeLabel() }}
@@ -108,7 +114,13 @@
             @if ($announcements->isNotEmpty())
                 <div class="space-y-4">
                     @foreach ($announcements as $item)
+                        @php($coverUrl = $item->publicCoverUrl())
                         <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-2xs">
+                            @if ($coverUrl)
+                                <a href="{{ $coverUrl }}" target="_blank" rel="noopener noreferrer" class="mb-4 block overflow-hidden rounded-lg">
+                                    <img src="{{ $coverUrl }}" alt="{{ $item->title }}" loading="lazy" onerror="this.style.display='none'" class="aspect-video w-full object-cover">
+                                </a>
+                            @endif
                             <div class="flex items-center justify-between gap-2 text-xs text-gray-500">
                                 <span class="rounded-full bg-blue-50 px-2.5 py-1 font-medium text-blue-700">
                                     {{ $item->category?->name ?? 'Pengumuman Prodi' }}

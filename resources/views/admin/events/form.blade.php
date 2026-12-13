@@ -100,6 +100,7 @@
                         Poster (JPG, PNG, WebP; maksimal 5 MB)
                         <input type="file" name="poster" accept="image/jpeg,image/png,image/webp" class="{{ $field }} mt-2 py-2">
                         @if ($event?->posterMedia)
+                            <img src="{{ route('media.download', $event->posterMedia) }}" alt="Pratinjau poster" loading="lazy" onerror="this.style.display='none'" class="mt-2 h-24 w-auto rounded-lg border border-gray-200 object-cover dark:border-gray-700">
                             <a href="{{ route('media.download', $event->posterMedia) }}" class="mt-2 inline-block text-sm text-brand-500">Unduh poster saat ini</a>
                         @endif
                     </label>

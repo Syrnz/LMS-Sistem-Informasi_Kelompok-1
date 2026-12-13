@@ -29,6 +29,7 @@ use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\ProfileController;
+use App\Http\Controllers\Web\PublicMediaController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
 use App\Http\Controllers\Web\ReportController;
@@ -40,6 +41,11 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // Publik: landing page prodi (event, seminar, pengumuman)
 Route::get('/', [LandingController::class, 'index'])->name('landing');
+
+// Publik terbatas: hanya gambar sampul/poster yang tampil di landing (redirect ke signed URL).
+Route::get('/media-publik/{media_file}', [PublicMediaController::class, 'show'])
+    ->middleware('throttle:public-media')
+    ->name('media.public');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');

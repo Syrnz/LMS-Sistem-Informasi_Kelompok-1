@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -69,6 +70,24 @@ class Event extends Model
     public function posterMedia(): BelongsTo
     {
         return $this->belongsTo(MediaFile::class, 'poster_media_file_id');
+    }
+
+    /**
+     * Definisi tunggal "tampil di landing page". Dipakai LandingService dan route media publik
+     * agar keduanya tidak bisa berbeda.
+     *
+     * @param  Builder<Event>  $query
+     * @return Builder<Event>
+     */
+    public function scopePublicOnLanding(Builder $query): Builder
+    {
+        return $query->whereIn('status', ['published', 'ongoing']);
+    }
+
+    /** URL poster untuk landing page; null bila tidak ada atau bukan gambar yang diizinkan. */
+    public function publicPosterUrl(): ?string
+    {
+        return $this->posterMedia?->publicImageUrl();
     }
 
     public function announcements(): HasMany
