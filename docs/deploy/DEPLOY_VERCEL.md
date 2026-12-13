@@ -75,7 +75,9 @@ atau pemicu eksternal (mis. cron server lain yang memanggil URL yang sama).
 - Hanya menerima `Authorization: Bearer <CRON_SECRET>` (dibandingkan dengan `hash_equals`).
   Bila `CRON_SECRET` kosong, endpoint selalu **404**; token salah **401**.
 - Menjalankan pekerjaan idempoten: finalisasi kuis kedaluwarsa, hapus notifikasi lama,
-  prune token Sanctum, dan bersihkan media yatim. Respons hanya ringkasan jumlah.
+  dan prune token Sanctum. Respons hanya ringkasan jumlah.
+- Pembersihan media yatim (`lms:cleanup-orphan-media`) tetap tersedia untuk dijalankan
+  manual dan tidak termasuk cron.
 - Throttle 6 permintaan/menit per IP.
 
 Vercel Cron otomatis mengirim header `Authorization: Bearer $CRON_SECRET` bila environment

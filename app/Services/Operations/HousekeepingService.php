@@ -17,8 +17,7 @@ class HousekeepingService
      * @return array{
      *     quiz_attempts_finalized: int,
      *     notifications_deleted: int,
-     *     tokens_pruned: int,
-     *     orphan_media_deleted: int
+     *     tokens_pruned: int
      * }
      */
     public function run(): array
@@ -35,16 +34,10 @@ class HousekeepingService
             fn () => Artisan::call('sanctum:prune-expired', ['--hours' => 24]),
         );
 
-        $mediaDeleted = $this->countDelta(
-            'media_files',
-            fn () => Artisan::call('lms:cleanup-orphan-media', ['--hours' => 24]),
-        );
-
         return [
             'quiz_attempts_finalized' => $quizFinalized,
             'notifications_deleted' => $notificationsDeleted,
             'tokens_pruned' => $tokensPruned,
-            'orphan_media_deleted' => $mediaDeleted,
         ];
     }
 
