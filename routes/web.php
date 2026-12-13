@@ -28,6 +28,7 @@ use App\Http\Controllers\Web\MyClassController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
+use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
@@ -251,6 +252,14 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::get('/{event}/ubah', [EventController::class, 'edit'])->name('edit');
         Route::put('/{event}', [EventController::class, 'update'])->middleware('throttle:uploads')->name('update');
         Route::delete('/{event}', [EventController::class, 'destroy'])->name('destroy');
+    });
+    // Laporan akademik lintas kelas (hanya baca). Otorisasi: ReportFilterRequest (ability viewAcademicReports).
+    Route::prefix('laporan')->name('reports.')->group(function () {
+        Route::get('/', [ReportController::class, 'summary'])->name('summary');
+        Route::get('/kelas', [ReportController::class, 'offerings'])->name('offerings');
+        Route::get('/mahasiswa-berisiko', [ReportController::class, 'atRiskStudents'])->name('at-risk-students');
+        Route::get('/beban-dosen', [ReportController::class, 'lecturerWorkload'])->name('lecturer-workload');
+        Route::get('/{report}/export', [ReportController::class, 'export'])->name('export');
     });
 });
 
