@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class QuizReportService
 {
+    public function __construct(private readonly QuizAttemptService $attempts) {}
+
     /**
      * @param  array{status?: string|null, q?: string|null, page?: int|string|null, per_page?: int|string|null}  $filters
      * @return array{rows: LengthAwarePaginator<int, array<string, mixed>>, quiz: Quiz, summary: array<string, int|float|null>, question_stats: array<string, array<string, mixed>>}
@@ -25,6 +27,9 @@ class QuizReportService
         $quiz->loadMissing('section.courseOffering', 'questions.options');
         $offering = $this->offering($quiz);
         Gate::forUser($actor)->authorize('viewSubmissions', $offering);
+
+        // Finalisasi malas: attempt kedaluwarsa tidak boleh bergantung pada penjadwal.
+        $this->attempts->expireDueForQuiz($quiz);
 
         $query = $this->studentQueryForQuiz($offering, $quiz);
 
@@ -143,6 +148,9 @@ class QuizReportService
     public function forOffering(CourseOffering $offering, array $filters, User $actor): array
     {
         Gate::forUser($actor)->authorize('viewSubmissions', $offering);
+
+        // Finalisasi malas: rekap lintas kuis juga tidak boleh bergantung pada penjadwal.
+        $this->attempts->expireDueForOffering($offering);
 
         $quizRows = DB::table('quizzes')
             ->join('course_sections', 'course_sections.id', '=', 'quizzes.course_section_id')

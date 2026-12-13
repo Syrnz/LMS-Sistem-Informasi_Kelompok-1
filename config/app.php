@@ -15,6 +15,10 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Hanya untuk ditampilkan di /health (opsional, tanpa rahasia).
+    'version' => env('APP_VERSION'),
+    'commit' => env('VERCEL_GIT_COMMIT_SHA'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\HealthController;
+use App\Http\Controllers\InternalCronController;
 use App\Http\Controllers\Web\Admin\AnnouncementController;
 use App\Http\Controllers\Web\Admin\EventController;
 use App\Http\Controllers\Web\Admin\GradeScaleController;
@@ -34,6 +36,7 @@ use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\SubmissionGradingController;
+use App\Http\Middleware\AuthorizeCronSecret;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -46,6 +49,16 @@ Route::get('/', [LandingController::class, 'index'])->name('landing');
 Route::get('/media-publik/{media_file}', [PublicMediaController::class, 'show'])
     ->middleware('throttle:public-media')
     ->name('media.public');
+
+// Kesehatan aplikasi pasca-deploy (tanpa rahasia).
+Route::get('/health', HealthController::class)
+    ->middleware('throttle:health')
+    ->name('health');
+
+// Cron harian (Vercel Cron mengirim Authorization: Bearer <CRON_SECRET>).
+Route::get('/internal/cron/housekeeping', [InternalCronController::class, 'housekeeping'])
+    ->middleware([AuthorizeCronSecret::class, 'throttle:internal-cron'])
+    ->name('internal.cron.housekeeping');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');

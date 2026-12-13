@@ -21,7 +21,20 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        // CSP sengaja belum dipasang: Vite dev server & Alpine perlu penyesuaian. Tambahkan di fase hardening.
+        // CSP hanya Report-Only pada fase ini (tidak memblokir apa pun).
+        if (config('security.csp.mode') === 'report-only') {
+            $response->headers->set('Content-Security-Policy-Report-Only', $this->csp());
+        }
+
         return $response;
+    }
+
+    private function csp(): string
+    {
+        $directives = (array) config('security.csp.directives', []);
+
+        return collect($directives)
+            ->map(fn (array $sources, string $directive): string => $directive.' '.implode(' ', $sources))
+            ->implode('; ');
     }
 }

@@ -64,7 +64,62 @@ php artisan migrate --force
 - [ ] Unggah dan unduh berkas (materi, tugas, gambar soal)
 - [ ] Pengumuman dan acara tampil di landing page
 
-## 7. Jika ada masalah
+## 7. Penjadwal: Vercel Cron (Hobby vs Pro)
+
+Vercel **tidak** menjalankan `schedule:run`. Vercel Cron memanggil URL, dan pada plan **Hobby**
+hanya boleh **sekali sehari** (ketepatan ±59 menit). Jadwal lebih sering memerlukan plan **Pro**
+atau pemicu eksternal (mis. cron server lain yang memanggil URL yang sama).
+
+`vercel.json` memanggil `GET /internal/cron/housekeeping` sekali sehari. Endpoint itu:
+
+- Hanya menerima `Authorization: Bearer <CRON_SECRET>` (dibandingkan dengan `hash_equals`).
+  Bila `CRON_SECRET` kosong, endpoint selalu **404**; token salah **401**.
+- Menjalankan pekerjaan idempoten: finalisasi kuis kedaluwarsa, hapus notifikasi lama,
+  prune token Sanctum, dan bersihkan media yatim. Respons hanya ringkasan jumlah.
+- Throttle 6 permintaan/menit per IP.
+
+Vercel Cron otomatis mengirim header `Authorization: Bearer $CRON_SECRET` bila environment
+variable `CRON_SECRET` diisi di project Vercel. Buat nilainya sekali, mis.:
+
+```bash
+openssl rand -hex 32
+```
+
+Simpan hanya di Vercel (dan runner cron eksternal bila ada), jangan di repo.
+
+Kebenaran data **tidak** bergantung pada cron: percobaan kuis yang melewati batas waktu juga
+difinalisasi saat halaman terkait dibuka (hasil mahasiswa, rekap kuis dosen, buku nilai/nilai akhir).
+
+## 8. CSP (Report-Only)
+
+`CSP_MODE` hanya mengenal `off` dan `report-only`; header yang dipasang selalu
+`Content-Security-Policy-Report-Only` (tidak memblokir). Default produksi: `report-only`.
+Lokal/development: `off` agar Vite dev server tidak berisik. Lihat `config/security.php`
+untuk direktif dan alasannya.
+
+## 9. Health check pasca-deploy
+
+`GET /health` mengembalikan JSON ringkas: status aplikasi, koneksi database (`select 1`),
+tabel `cache` dan `sessions` dapat dibaca, serta versi/commit bila env tersedia.
+Status **200** bila sehat, **503** bila database tidak dapat dijangkau. Endpoint ini tanpa
+rahasia dan tanpa nama host; throttle 60/menit per IP.
+
+## 10. Checklist rilis
+
+- [ ] `php artisan migrate --force` dijalankan ke Supabase (dari laptop, `.env` menunjuk DB produksi).
+- [ ] Seeder izin (`php artisan db:seed --class=RolesAndPermissionsSeeder`) hanya bila ada permission baru.
+- [ ] Bucket Supabase ada: `lms-materials`, `lms-submissions`, `lms-quiz-assets`, `lms-announcements`, `lms-event-posters`.
+- [ ] Domain Vercel (dan domain kustom) terdaftar di konsol reCAPTCHA.
+- [ ] `APP_KEY` tetap sama seperti deployment sebelumnya (jangan diganti).
+- [ ] `CRON_SECRET` diisi di Vercel; cron harian terdaftar.
+- [ ] `CSP_MODE=report-only` di produksi; periksa pelanggaran di konsol browser sebelum kelak enforce.
+- [ ] `LOG_CHANNEL=stderr`, `LOG_LEVEL=warning`, `APP_DEBUG=false`.
+- [ ] `GET /health` dan `GET /up` mengembalikan 200.
+- [ ] Supabase Advisors (Security/Performance) diperiksa; RLS aktif di semua tabel public.
+- [ ] Cadangan database sesuai plan Supabase; contoh manual: `pg_dump "$DATABASE_URL" -Fc -f lms-$(date +%F).dump`.
+- [ ] Pemulihan Super Admin: `php artisan lms:reset-password` dijalankan dari laptop dengan `.env` yang menunjuk database produksi.
+
+## 11. Jika ada masalah
 
 | Gejala | Kemungkinan penyebab |
 |---|---|
@@ -81,6 +136,6 @@ php artisan migrate --force
 
 - Jangan jalankan `php artisan optimize` atau `config:cache` saat build; env belum tersedia saat itu.
 - Antrean `sync` berarti pekerjaan berjalan langsung dalam permintaan; tidak ada worker latar belakang.
-- Penjadwal (`schedule:run`) tidak berjalan di Vercel; gunakan Vercel Cron bila diperlukan.
+- Penjadwal (`schedule:run`) tidak berjalan di Vercel; gunakan Vercel Cron (lihat bagian 7). Pada Hobby, cron hanya sekali sehari; finalisasi kuis tetap terjadi saat halaman terkait dibuka.
 - Opsional untuk mempercepat: tambahkan `RUN php artisan event:cache && php artisan view:cache` di akhir tahap `dependencies` pada Dockerfile (setelah `composer dump-autoload`).
 - Image bawaan FrankenPHP belum menyertakan `gd`; jika kelak butuh pemrosesan gambar, tambahkan `gd` ke `install-php-extensions`.
