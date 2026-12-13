@@ -46,6 +46,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)
             ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
 
+        // Gambar publik landing page: 120 permintaan per menit per IP.
+        RateLimiter::for('public-media', fn (Request $request) => Limit::perMinute(120)
+            ->by($request->ip()));
+
         // Pembuatan topik/balasan diskusi: 10 per menit per pengguna.
         RateLimiter::for('discussions', fn (Request $request) => Limit::perMinute(10)
             ->by((string) ($request->user()?->getAuthIdentifier() ?: $request->ip())));

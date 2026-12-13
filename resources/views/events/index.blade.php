@@ -6,6 +6,9 @@
         <div class="grid gap-4 md:grid-cols-2">
             @forelse ($events as $event)
                 <article class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+                    @if ($event->posterMedia && $event->posterMedia->isPublicImage())
+                        <img src="{{ route('media.download', $event->posterMedia) }}" alt="{{ $event->title }}" loading="lazy" onerror="this.style.display='none'" class="mb-4 aspect-video w-full rounded-xl object-cover">
+                    @endif
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">{{ $event->eventTypeLabel() }}</span>
                         <span class="text-xs text-gray-500 dark:text-gray-400">{{ $event->start_at->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y H:i') }}</span>
