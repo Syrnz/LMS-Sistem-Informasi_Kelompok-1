@@ -19,7 +19,6 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -28,8 +27,6 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     config(['sanctum.stateful' => ['localhost:8000'], 'lms.allowed_email_domains' => []]);
     $this->withoutVite();
-    Storage::fake('supabase');
-    Storage::disk('supabase')->buildTemporaryUrlsUsing(fn () => 'https://storage.example.test/signed');
 });
 
 /**
@@ -130,6 +127,7 @@ it('menjalankan housekeeping idempoten dan mengembalikan ringkasan jumlah', func
     expect($first->json('summary.quiz_attempts_finalized'))->toBe(1)
         ->and($first->json('summary.notifications_deleted'))->toBe(1)
         ->and($first->json('data'))->toBeNull();
+    $first->assertJsonMissingPath('summary.orphan_media_deleted');
 
     $data['attempt']->refresh();
     expect($data['attempt']->status)->toBe('expired')
