@@ -1,13 +1,14 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "app": {
-      "root": ".",
-      "entrypoint": "Dockerfile",
-      "runtime": "container"
-    }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": { "service": "app" } }
-  ]
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "services": {
+        "app": {
+            "root": ".",
+            "entrypoint": "Dockerfile",
+            "runtime": "container"
+        }
+    },
+    "rewrites": [{ "source": "/(.*)", "destination": { "service": "app" } }],
+    "crons": [
+        { "path": "/internal/cron/housekeeping", "schedule": "0 19 * * *" }
+    ]
 }

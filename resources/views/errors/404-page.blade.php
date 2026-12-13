@@ -1,5 +1,10 @@
 @extends('layouts.fullscreen-layout')
 
 @section('content')
-    <x-main.full-width-pages.pages.error-404 />
+    @include('errors._page', [
+        'code' => '404',
+        'title' => 'Halaman Tidak Ditemukan',
+        'message' => 'Halaman yang Anda cari tidak ditemukan.',
+        'showLogin' => false,
+    ])
 @endsection

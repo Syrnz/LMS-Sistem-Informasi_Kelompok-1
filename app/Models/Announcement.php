@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\AnnouncementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -72,6 +73,37 @@ class Announcement extends Model
     public function coverMedia(): BelongsTo
     {
         return $this->belongsTo(MediaFile::class, 'cover_media_file_id');
+    }
+
+    /**
+     * Definisi tunggal "tampil di landing page". Dipakai LandingService dan route media publik
+     * agar keduanya tidak bisa berbeda.
+     *
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    public function scopePublicOnLanding(Builder $query): Builder
+    {
+        $now = now('UTC');
+
+        return $query
+            ->where('scope', 'program')
+            ->where('status', 'published')
+            ->where(fn (Builder $published) => $published
+                ->whereNull('published_at')
+                ->orWhere('published_at', '<=', $now))
+            ->where(fn (Builder $expires) => $expires
+                ->whereNull('expires_at')
+                ->orWhere('expires_at', '>', $now))
+            ->where(fn (Builder $event) => $event
+                ->whereNull('event_id')
+                ->orWhereHas('event'));
+    }
+
+    /** URL gambar sampul untuk landing page; null bila tidak ada atau bukan gambar yang diizinkan. */
+    public function publicCoverUrl(): ?string
+    {
+        return $this->coverMedia?->publicImageUrl();
     }
 
     public function attachments(): HasMany

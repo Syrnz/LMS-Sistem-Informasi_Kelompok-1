@@ -78,6 +78,46 @@ class MenuHelper
         return request()->is(ltrim($path, '/'));
     }
 
+    /**
+     * Apakah item menu $menuPath harus disorot untuk $currentPath.
+     *
+     * Aturan: cocok bila path sama atau $currentPath adalah sub-path pada batas segmen
+     * ("/kelas-saya" cocok dengan "/kelas-saya/x", tidak dengan "/kelas-saya-lain").
+     * Bila ada path lain yang lebih spesifik dan juga cocok, item ini tidak disorot,
+     * sehingga hanya satu item aktif.
+     *
+     * @param  array<int, string>  $paths  Semua path menu yang terlihat
+     */
+    public static function matchesPath(string $menuPath, string $currentPath, array $paths): bool
+    {
+        $menu = self::normalizePath($menuPath);
+        $current = self::normalizePath($currentPath);
+
+        if (! self::isPathPrefix($menu, $current)) {
+            return false;
+        }
+
+        foreach ($paths as $candidate) {
+            $other = self::normalizePath((string) $candidate);
+
+            if ($other !== $menu && strlen($other) > strlen($menu) && self::isPathPrefix($other, $current)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function normalizePath(string $path): string
+    {
+        return '/'.trim($path, '/');
+    }
+
+    private static function isPathPrefix(string $prefix, string $path): bool
+    {
+        return $path === $prefix || str_starts_with($path, $prefix.'/');
+    }
+
     public static function getIconSvg($iconName)
     {
         $icons = [

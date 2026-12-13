@@ -50,7 +50,7 @@ class AnnouncementService
         }
 
         return $query
-            ->with(['category', 'courseOffering.course', 'attachments.mediaFile'])
+            ->with(['category', 'courseOffering.course', 'coverMedia', 'attachments.mediaFile'])
             ->orderByDesc('is_pinned')
             ->orderByDesc('published_at')
             ->paginate($perPage)

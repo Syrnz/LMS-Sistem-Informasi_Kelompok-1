@@ -100,6 +100,20 @@ return [
 
     'signed_url_ttl_minutes' => 5,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Gambar publik di landing page
+    |--------------------------------------------------------------------------
+    | Bucket tetap privat. Route /media-publik hanya me-redirect ke signed URL
+    | berumur pendek untuk sampul pengumuman atau poster kegiatan yang tampil
+    | publik. Cache-Control harus lebih pendek dari TTL signed URL.
+    */
+    'public_media' => [
+        'signed_url_ttl_minutes' => (int) env('LMS_PUBLIC_MEDIA_SIGNED_URL_TTL_MINUTES', 10),
+        'cache_max_age_seconds' => 120,
+        'allowed_mimes' => ['image/jpeg', 'image/png', 'image/webp'],
+    ],
+
     'attendance' => [
         'min_percentage' => (float) env('LMS_ATTENDANCE_MIN_PERCENTAGE', 75),
         'code_length' => (int) env('LMS_ATTENDANCE_CODE_LENGTH', 6),
