@@ -54,6 +54,11 @@ class CourseOffering extends Model
         return $this->hasMany(CourseSection::class)->orderBy('position')->orderBy('id');
     }
 
+    public function assessmentItems(): HasMany
+    {
+        return $this->hasMany(AssessmentItem::class);
+    }
+
     public function assignments(): HasManyThrough
     {
         return $this->hasManyThrough(Assignment::class, CourseSection::class);

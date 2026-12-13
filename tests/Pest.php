@@ -199,5 +199,5 @@ function classSessionOfferingFixture(string $status = 'active', ?StudyProgram $p
 /** Request API sebagai $user (cookie session + header same-origin Sanctum). */
 function asAcademic(User $user)
 {
-    return test()->actingAs($user, 'web')->withHeaders(statefulHeaders());
+    return test()->flushSession()->actingAs($user, 'web')->withHeaders(statefulHeaders());
 }

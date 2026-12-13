@@ -55,7 +55,7 @@ return [
                     'icon' => 'tables',
                     'name' => 'Nilai',
                     'path' => '/nilai',
-                    'roles' => ['dosen', 'mahasiswa'],
+                    'roles' => ['mahasiswa'],
                 ],
                 [
                     'icon' => 'chat',
@@ -97,6 +97,12 @@ return [
                     'icon' => 'tables',
                     'name' => 'Program Studi',
                     'path' => '/admin/prodi',
+                    'permissions' => ['manage study programs'],
+                ],
+                [
+                    'icon' => 'tables',
+                    'name' => 'Skala Nilai',
+                    'path' => '/admin/skala-nilai',
                     'permissions' => ['manage study programs'],
                 ],
                 [

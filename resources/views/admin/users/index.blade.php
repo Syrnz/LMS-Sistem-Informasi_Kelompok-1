@@ -24,11 +24,18 @@
         @if (session('temporary_password'))
             <div
                 class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                Kata sandi sementara untuk <strong>{{ session('temporary_for') }}</strong>:
-                <code
-                    class="mx-1 rounded bg-white px-2 py-1 font-mono text-base select-all dark:bg-gray-900">{{ session('temporary_password') }}</code>
-                <span class="block pt-1 text-xs">Ditampilkan satu kali ini saja. Sampaikan ke pengguna; ia wajib menggantinya
-                    saat login pertama.</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span>Kata sandi sementara untuk <strong>{{ session('temporary_for') }}</strong>:</span>
+                    <code
+                        class="rounded bg-white px-2 py-1 font-mono text-base select-all dark:bg-gray-900">{{ session('temporary_password') }}</code>
+                    <button type="button" id="copy-temporary-password"
+                        onclick="navigator.clipboard.writeText('{{ session('temporary_password') }}').then(function () { document.getElementById('copy-temporary-password').textContent = 'Tersalin'; })"
+                        class="rounded-lg border border-amber-300 px-2 py-1 text-xs font-medium hover:bg-amber-100 dark:border-amber-600/50 dark:hover:bg-amber-500/20">
+                        Salin
+                    </button>
+                </div>
+                <p class="mt-2 text-xs">Sandi ini hanya ditampilkan sekali. Serahkan langsung kepada pemilik akun setelah
+                    identitasnya diverifikasi; jangan dikirim lewat chat atau pesan.</p>
             </div>
         @endif
 

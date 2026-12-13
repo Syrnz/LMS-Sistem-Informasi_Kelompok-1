@@ -93,7 +93,7 @@ class UserController extends Controller
     {
         Gate::authorize('resetPassword', $user);
 
-        $temporary = $this->users->resetPassword($user, $request->user());
+        $temporary = $this->users->resetPassword($user, $request->user(), 'web');
 
         return redirect()->route('admin.users.index')
             ->with('status', "Kata sandi {$user->name} direset.")

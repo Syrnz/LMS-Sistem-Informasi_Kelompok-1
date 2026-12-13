@@ -77,7 +77,7 @@ Skrip Composer bawaan juga tersedia: `composer setup`, `composer dev`, dan `comp
 | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | Kunci reCAPTCHA (isi dari konsol Google; nama variabel sesuaikan dengan `.env.example`) |
 | `LMS_ALLOWED_EMAIL_DOMAINS` | Domain email yang diizinkan |
 | `LMS_IMPORT_MAX_ROWS`, `LMS_IMPORT_MAX_KB` | Batas impor CSV |
-| `MAIL_*` | Pengiriman email |
+| `MAIL_*` | Konfigurasi email (LMS tidak memakai email untuk reset kata sandi; reset dilakukan Admin Prodi) |
 
 Bucket penyimpanan dibuat privat; berkas diakses lewat URL bertanda tangan. Jangan pernah meng-commit `.env` atau kunci rahasia.
 

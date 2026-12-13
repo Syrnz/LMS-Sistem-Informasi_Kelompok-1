@@ -143,14 +143,33 @@ class UserService
     }
 
     /** @return string kata sandi sementara baru */
-    public function resetPassword(User $user, User $actor): string
+    public function resetPassword(User $user, ?User $actor, string $via = 'admin'): string
     {
+        if ($user->trashed()) {
+            throw ValidationException::withMessages([
+                'user' => 'Akun terhapus tidak dapat direset. Pulihkan akun terlebih dahulu.',
+            ]);
+        }
+
+        if (! $user->is_active) {
+            throw ValidationException::withMessages([
+                'user' => 'Akun nonaktif tidak dapat direset. Aktifkan akun terlebih dahulu.',
+            ]);
+        }
+
         $temporary = $this->temporaryPassword();
 
-        DB::transaction(function () use ($user, $temporary, $actor) {
+        DB::transaction(function () use ($user, $temporary, $actor, $via) {
             $user->forceFill(['password' => $temporary, 'must_change_password' => true])->save();
             $this->revokeAccess($user);
-            $this->audit->log('user.password_reset_by_admin', 'users', $user, userId: $actor->id);
+            $this->audit->log(
+                'user.password_reset_by_admin',
+                'users',
+                $user,
+                null,
+                ['via' => $via],
+                $actor?->id,
+            );
         });
 
         return $temporary;

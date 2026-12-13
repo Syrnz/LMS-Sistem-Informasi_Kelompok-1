@@ -70,7 +70,7 @@ class UserController extends ApiController
     {
         Gate::authorize('resetPassword', $user);
 
-        $temporary = $this->users->resetPassword($user, $request->user());
+        $temporary = $this->users->resetPassword($user, $request->user(), 'api');
 
         return $this->data(UserResource::profileOf($user->refresh()), meta: ['temporary_password' => $temporary]);
     }

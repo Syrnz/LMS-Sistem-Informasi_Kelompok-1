@@ -379,6 +379,12 @@ class AssignmentService
                 return $assignment;
             }
 
+            if (DB::table('assessment_items')->where('assignment_id', $assignment->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'assignment' => 'Tugas ini menjadi sumber komponen penilaian. Hapus komponennya terlebih dahulu.',
+                ]);
+            }
+
             $old = $this->snapshot($assignment);
             $removed = $assignment->attachments()->with('mediaFile')->get()->pluck('mediaFile')->filter();
             $assignment->attachments()->delete();

@@ -9,6 +9,7 @@ use App\Services\Academic\ClassSessionService;
 use App\Services\Academic\MyClassService;
 use App\Services\Learning\AssignmentService;
 use App\Services\Learning\CourseSectionService;
+use App\Services\Learning\FinalGradeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,7 @@ class MyClassController extends Controller
     public function __construct(
         private readonly MyClassService $classes,
         private readonly AttendanceReportService $attendanceReports,
+        private readonly FinalGradeService $finalGrades,
     ) {}
 
     public function index(Request $request): View
@@ -59,6 +61,9 @@ class MyClassController extends Controller
         $attendanceReport = $isStudent
             ? $this->attendanceReports->forStudent($course_offering, $user)
             : null;
+        $studentFinalGrade = $isStudent
+            ? $this->finalGrades->forStudentInOffering($course_offering, $user)
+            : null;
         $assignmentPage = $isStudentPreview || $user->can('viewAssignments', $course_offering)
             ? $assignments->paginateForOffering(
                 $course_offering,
@@ -80,6 +85,7 @@ class MyClassController extends Controller
             'sessions' => $sessions,
             'canManageSessions' => $user->can('manageSessions', $course_offering),
             'isStudent' => $isStudent,
+            'studentFinalGrade' => $studentFinalGrade,
             'attendanceSummary' => $attendanceReport === null ? null : [
                 'percentage' => $attendanceReport['percentage'],
                 'completed_sessions' => $attendanceReport['completed_sessions'],

@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Web\Admin\AnnouncementController;
 use App\Http\Controllers\Web\Admin\EventController;
+use App\Http\Controllers\Web\Admin\GradeScaleController;
 use App\Http\Controllers\Web\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Web\Admin\UserImportController as AdminUserImportController;
+use App\Http\Controllers\Web\AssessmentItemController;
+use App\Http\Controllers\Web\AssessmentScoreController;
 use App\Http\Controllers\Web\AssignmentController;
 use App\Http\Controllers\Web\AssignmentReportController;
 use App\Http\Controllers\Web\AssignmentSubmissionController;
@@ -11,17 +14,21 @@ use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\AttendanceReportController;
 use App\Http\Controllers\Web\Auth\ChangePasswordController;
 use App\Http\Controllers\Web\Auth\LoginController;
-use App\Http\Controllers\Web\Auth\PasswordResetController;
 use App\Http\Controllers\Web\ClassSessionController;
 use App\Http\Controllers\Web\CourseSectionController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\DiscussionController;
+use App\Http\Controllers\Web\FinalGradeController;
+use App\Http\Controllers\Web\GradebookController;
 use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\LearningMaterialController;
 use App\Http\Controllers\Web\MediaController;
 use App\Http\Controllers\Web\MyAttendanceController;
 use App\Http\Controllers\Web\MyClassController;
+use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\QuizController;
 use App\Http\Controllers\Web\QuizGradingController;
+use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\SubmissionGradingController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Http\Request;
@@ -34,13 +41,6 @@ Route::get('/', [LandingController::class, 'index'])->name('landing');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
-
-    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
-    Route::post('/forgot-password', [PasswordResetController::class, 'store'])
-        ->middleware('throttle:password-reset')->name('password.email');
-    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'update'])
-        ->middleware('throttle:password-reset')->name('password.update');
 });
 
 Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
@@ -83,6 +83,11 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/tandai-semua', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::post('/notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::middleware('role:mahasiswa')->get('/nilai', [FinalGradeController::class, 'index'])->name('final-grades.index');
     Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::get('/kegiatan', [EventController::class, 'index'])->name('events.index');
 
@@ -156,11 +161,38 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         });
     });
 
+    Route::prefix('kelas-saya/{course_offering}/diskusi')->name('my-classes.discussions.')->group(function () {
+        Route::get('/', [DiscussionController::class, 'index'])->name('index');
+        Route::post('/', [DiscussionController::class, 'store'])->middleware('throttle:discussions')->name('store');
+        Route::get('/{discussion}', [DiscussionController::class, 'show'])->name('show');
+        Route::put('/{discussion}', [DiscussionController::class, 'update'])->name('update');
+        Route::delete('/{discussion}', [DiscussionController::class, 'destroy'])->name('destroy');
+        Route::post('/{discussion}/tutup', [DiscussionController::class, 'close'])->name('close');
+        Route::post('/{discussion}/buka-kembali', [DiscussionController::class, 'reopen'])->name('reopen');
+        Route::post('/{discussion}/balasan', [DiscussionController::class, 'storeReply'])
+            ->middleware('throttle:discussions')->name('replies.store');
+        Route::put('/{discussion}/balasan/{reply}', [DiscussionController::class, 'updateReply'])->name('replies.update');
+        Route::delete('/{discussion}/balasan/{reply}', [DiscussionController::class, 'destroyReply'])->name('replies.destroy');
+    });
+
     Route::middleware('role:dosen|admin_prodi|super_admin')->prefix('kelas-saya/{course_offering}')->group(function () {
         Route::get('/rekap-tugas', [AssignmentReportController::class, 'show'])->name('my-classes.assignment-report.show');
         Route::get('/rekap-tugas.csv', [AssignmentReportController::class, 'download'])->name('my-classes.assignment-report.download');
         Route::get('/rekap-kuis', [QuizGradingController::class, 'offeringReport'])->name('my-classes.quizzes-report.show');
         Route::get('/rekap-kuis.csv', [QuizGradingController::class, 'offeringDownloadCsv'])->name('my-classes.quizzes-report.download');
+        Route::get('/buku-nilai', [GradebookController::class, 'show'])->name('my-classes.gradebook.show');
+        Route::get('/buku-nilai.csv', [GradebookController::class, 'download'])->name('my-classes.gradebook.download');
+        Route::post('/nilai-akhir/terbitkan', [FinalGradeController::class, 'publish'])->name('my-classes.final-grades.publish');
+        Route::post('/nilai-akhir/cabut', [FinalGradeController::class, 'unpublish'])->name('my-classes.final-grades.unpublish');
+        Route::get('/nilai-akhir.csv', [FinalGradeController::class, 'download'])->name('my-classes.final-grades.download');
+        Route::prefix('komponen-nilai')->name('my-classes.assessment-items.')->group(function () {
+            Route::get('/', [AssessmentItemController::class, 'index'])->name('index');
+            Route::post('/', [AssessmentItemController::class, 'store'])->name('store');
+            Route::put('/{assessment_item}', [AssessmentItemController::class, 'update'])->name('update');
+            Route::delete('/{assessment_item}', [AssessmentItemController::class, 'destroy'])->name('destroy');
+            Route::get('/{assessment_item}/nilai', [AssessmentScoreController::class, 'edit'])->name('scores.edit');
+            Route::put('/{assessment_item}/nilai', [AssessmentScoreController::class, 'update'])->name('scores.update');
+        });
         Route::prefix('tugas/{assignment}/penilaian')->name('my-classes.submissions.')->group(function () {
             Route::get('/', [SubmissionGradingController::class, 'index'])->name('index');
             Route::put('/massal', [SubmissionGradingController::class, 'gradeMany'])->name('grade-many');
@@ -187,13 +219,19 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::put('/{user}', [AdminUserController::class, 'update'])->name('update');
         Route::delete('/{user}', [AdminUserController::class, 'destroy'])->name('destroy');
         Route::post('/{user}/pulihkan', [AdminUserController::class, 'restore'])->withTrashed()->name('restore');
-        Route::post('/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('reset-password');
+        Route::post('/{user}/reset-password', [AdminUserController::class, 'resetPassword'])
+            ->middleware('throttle:password-reset-admin')->name('reset-password');
     });
 
     // Daftar terfilter dengan path sendiri (agar menu sidebar bisa menandai item aktif lewat path).
     Route::middleware('can:manage users')->name('admin.users.')->group(function () {
         Route::get('/admin/mahasiswa', [AdminUserController::class, 'index'])->defaults('role', 'mahasiswa')->name('students');
         Route::get('/admin/dosen', [AdminUserController::class, 'index'])->defaults('role', 'dosen')->name('lecturers');
+    });
+
+    Route::middleware('can:manage study programs')->prefix('admin/skala-nilai')->name('admin.grade-scale.')->group(function () {
+        Route::get('/', [GradeScaleController::class, 'edit'])->name('edit');
+        Route::put('/', [GradeScaleController::class, 'update'])->name('update');
     });
 
     Route::middleware('can:manage announcements')->prefix('admin/pengumuman')->name('admin.announcements.')->group(function () {
@@ -215,15 +253,24 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class])->group(function () {
         Route::put('/{event}', [EventController::class, 'update'])->middleware('throttle:uploads')->name('update');
         Route::delete('/{event}', [EventController::class, 'destroy'])->name('destroy');
     });
+    // Laporan akademik lintas kelas (hanya baca). Otorisasi: ReportFilterRequest (ability viewAcademicReports).
+    Route::prefix('laporan')->name('reports.')->group(function () {
+        Route::get('/', [ReportController::class, 'summary'])->name('summary');
+        Route::get('/kelas', [ReportController::class, 'offerings'])->name('offerings');
+        Route::get('/mahasiswa-berisiko', [ReportController::class, 'atRiskStudents'])->name('at-risk-students');
+        Route::get('/beban-dosen', [ReportController::class, 'lecturerWorkload'])->name('lecturer-workload');
+        Route::get('/{report}/export', [ReportController::class, 'export'])->name('export');
+    });
 });
 
 require __DIR__.'/admin-academic.php';
 
 // Fallback: URL /api/* yang tidak dikenal harus tetap JSON, bukan halaman HTML.
-Route::fallback(function (Request $request) {
+// Memakai semua metode agar path tanpa route (mis. sisa alur email lama) selalu 404.
+Route::any('/{fallbackPlaceholder}', function (Request $request) {
     if ($request->is('api/*')) {
         throw new NotFoundHttpException;
     }
 
     return response()->view('errors.404-page', [], 404);
-});
+})->where('fallbackPlaceholder', '.*')->fallback();
